@@ -194,6 +194,7 @@ tr.cur td{background:var(--honey-soft)}
 .cell.today .num b{background:var(--honey);color:#2A1D00;border-radius:999px;padding:0 7px}
 .cchip{font-size:calc(11.5px * var(--fs));padding:2px 5px;border-radius:5px;background:var(--surface2);border-left:3px solid var(--c,#999);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cchip.dn{opacity:.5;text-decoration:line-through}
+.cchip.evc{border-left-color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,var(--surface));color:var(--ink)}.dot.evd{background:var(--blue)!important;border-radius:2px}
 .cmore{font-size:11.5px;color:var(--muted);font-weight:700}
 .dots{display:none;gap:3px;flex-wrap:wrap}
 /* gantt */
@@ -439,7 +440,7 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-12-02 · v1.12';
+const APP_VERSION='2026-12-02 · v1.13';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';
@@ -839,12 +840,12 @@ function vCal(){
   ensureEvents(iso(monday(first)),iso(addDays(monday(first),41)));
   let cells=WD.map(w=>`<div class="wd">${w}</div>`).join('');const t0=today();
   for(let d=monday(first);d<=last||d.getDay()!==1;d=addDays(d,1)){
-    const s=iso(d);const st=sortT(calAll().filter(t=>t.start===s));const du=calAll().filter(t=>t.due===s&&t.start!==s&&!isClosed(t));
+    const s=iso(d);const st=sortT(calAll().filter(t=>t.start===s));const du=calAll().filter(t=>t.due===s&&t.start!==s&&!isClosed(t));const ev=CALSTATE==='off'?[]:(EV.get(s)||[]);const items=ev.map(e=>({e})).concat(st.map(t=>({t})));
     cells+=`<div class="cell ${d.getMonth()!==a.getMonth()?'out':''} ${s===t0?'today':''} ${s===S.calDay?'sel':''}" data-day="${s}">
-    <div class="num"><b>${d.getDate()}</b>${du.length?`<span title="Строки">⏰${du.length}</span>`:''}${CALSTATE!=='off'&&(EV.get(s)||[]).length?`<span title="Зустрічі в календарі">📅${EV.get(s).length}</span>`:''}</div>
-    ${st.slice(0,3).map(t=>`<div class="cchip ${isClosed(t)?'dn':''}" style="--c:${dirColor(t.dir)}">${esc(t.title)}</div>`).join('')}
-    ${st.length>3?`<div class="cmore">ще ${st.length-3}</div>`:''}
-    <div class="dots">${st.slice(0,6).map(t=>`<i class="dot" style="background:${dirColor(t.dir)}"></i>`).join('')}</div></div>`;
+    <div class="num"><b>${d.getDate()}</b>${du.length?`<span title="Строки">⏰${du.length}</span>`:''}</div>
+    ${items.slice(0,4).map(it=>it.e?`<div class="cchip evc" title="${esc(it.e.title)}">📅 ${it.e.start?esc(it.e.start)+' ':''}${esc(it.e.title)}</div>`:`<div class="cchip ${isClosed(it.t)?'dn':''}" style="--c:${dirColor(it.t.dir)}">${esc(it.t.title)}</div>`).join('')}
+    ${items.length>4?`<div class="cmore">ще ${items.length-4}</div>`:''}
+    <div class="dots">${items.slice(0,6).map(it=>it.e?`<i class="dot evd"></i>`:`<i class="dot" style="background:${dirColor(it.t.dir)}"></i>`).join('')}</div></div>`;
   }
   const sel=S.calDay;const sl=sortT(calAll().filter(t=>t.start===sel||t.due===sel));
   return top+`<div class="cal">${cells}</div>
