@@ -292,6 +292,29 @@ dialog::backdrop{background:rgba(15,17,24,.45)}
   .board{scroll-snap-type:x mandatory}
   .toast{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 }
+
+/* підзадачі і процеси */
+.subchip{cursor:pointer;font:inherit;color:var(--ink);font-weight:700}.subchip:hover{border-color:var(--muted)}.subchip.all{background:var(--ok-soft);color:var(--ok);border-color:transparent}.subchip.on{border-color:var(--honey)}
+.subs{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;cursor:default;display:flex;flex-direction:column;gap:2px}
+.sbr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 8px;align-items:center;padding:4px 2px;font-size:calc(13px * var(--fs))}
+.sbr.dn .sbt{text-decoration:line-through;color:var(--muted)}
+.sbchk{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;color:transparent;font-weight:800;line-height:1;padding:0}
+.sbchk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.sbt{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
+.sbh{color:var(--muted);white-space:nowrap;font-size:calc(12px * var(--fs))}
+.sbf{width:74px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:calc(12.5px * var(--fs))}
+.sbsum{font-size:calc(12px * var(--fs));color:var(--muted);padding:2px 2px 0}
+.subsec{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface2);display:flex;flex-direction:column;gap:8px}
+.subhead{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.srow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,130px) 74px 74px auto;gap:6px;align-items:center}
+.srow input[type=text],.srow input[type=number],.srow select{min-width:0;width:100%}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,140px) 70px auto;gap:6px;align-items:center}
+.prow input,.prow select{min-width:0;width:100%}
+.pcard{padding:14px 16px;margin-bottom:12px}
+.pcard table{width:100%;border-collapse:collapse;font-size:calc(13px * var(--fs))}
+.pcard th{font-size:calc(11.5px * var(--fs));color:var(--muted);text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}
+.pcard td{padding:5px 8px;border-bottom:1px solid var(--line)}.pcard .n{text-align:right;white-space:nowrap}
+@media (max-width:820px){.srow{grid-template-columns:auto minmax(0,1fr) 60px 60px auto}.srow .sowner{grid-column:2 / span 4;grid-row:2}.prow{grid-template-columns:minmax(0,1fr) 64px auto}.prow .sowner{grid-column:1 / span 3}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -319,6 +342,7 @@ const DEFAULT_LISTS={
 };
 let LISTS=JSON.parse(JSON.stringify(DEFAULT_LISTS));
 const tasks=new Map();
+let PROCS=[];
 let db=null, dl=null, mcp=null, exportsList=[], mode='loading', loaded=false, editing=null;
 
 /* ---------- utils ---------- */
@@ -340,6 +364,15 @@ const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return i
 const h=n=>(Math.round(n*10)/10).toLocaleString('uk-UA',{minimumFractionDigits:1,maximumFractionDigits:1});
 const isDone=t=>t.status==='Виконано';
 const isClosed=t=>t.status==='Виконано'||t.status==='Скасовано';
+const subsOf=t=>Array.isArray(t&&t.subs)?t.subs:[];
+const subStat=t=>{const a=subsOf(t);return {n:a.length,done:a.filter(x=>x.done).length};};
+const ownsT=(t,name)=>(t.owner||'')===name||subsOf(t).some(x=>(x.owner||'')===name);
+const sumSubs=(a,k)=>{const v=(a||[]).reduce((m,x)=>m+num(x[k]),0);return v>0?Math.round(v*100)/100:'';};
+const cleanSubsC=a=>(a||[]).map(x=>({id:'',title:x.title,owner:x.owner||'',plan:x.plan===undefined?'':x.plan,fact:'',done:false}));
+function ownerUnits(list){const m=new Map();
+  const add=(o,t,p,f)=>{if(!m.has(o))m.set(o,{tasks:[],plan:0,fact:0});const e=m.get(o);if(!e.tasks.includes(t))e.tasks.push(t);e.plan+=p;e.fact+=f;};
+  list.forEach(t=>{const a=subsOf(t);if(!a.length){add(t.owner||'',t,num(t.plan),num(t.fact));return;}a.forEach(x=>add(x.owner||t.owner||'',t,num(x.plan),num(x.fact)));});
+  return m;}
 const deadline=t=>t.due||t.start||'';
 const isOver=t=>!isClosed(t)&&!!deadline(t)&&deadline(t)<today();
 const prank=p=>p?parseInt(p,10)||9:9;
@@ -367,7 +400,7 @@ function toast(msg){const el=document.createElement('div');el.className='toast';
 /* ---------- state ---------- */
 const S={view:'today',day:today(),q:'',fDir:'',fOwner:'',fBy:'',fStatus:'',showDone:false,group:'dir',closed:new Set(),
   planMode:'week',planAnchor:today(),calMode:'month',calAnchor:today(),calDay:today(),ganttDir:'',ganttDone:false,
-  focusId:null,mine:false,kbMine:false,kbSort:'date',kbAll:false,kbOpen:new Set(),flagMenu:null,flagOnly:false,repGroup:'dir',repSort:'due',repLayout:'cols',kbDir:{date:1,start:1,num:-1,status:1,prio:1},tSort:'std',kbDone:false,kbEmpty:false,kbOwner:'',kbQ:'',repMode:'week',repAnchor:today(),repFrom:'',repTo:''};
+  focusId:null,mine:false,kbMine:false,kbSort:'date',kbAll:false,kbOpen:new Set(),flagMenu:null,flagOnly:false,repGroup:'dir',repSort:'due',repLayout:'cols',kbDir:{date:1,start:1,num:-1,status:1,prio:1},tSort:'std',kbDone:false,kbEmpty:false,kbOwner:'',kbQ:'',repMode:'week',repAnchor:today(),repFrom:'',repTo:'',subOpen:new Set()};
 
 /* ---------- storage ---------- */
 const LKEY='honey-planner-v1';
@@ -375,15 +408,15 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-11-13 · v1.8';
+const APP_VERSION='2026-12-02 · v1.9';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';
 try{PROFILE=localStorage.getItem(PKEY)||null;}catch(e){}
 try{CONN=JSON.parse(localStorage.getItem(CKEY)||'null');queue=JSON.parse(localStorage.getItem(QKEY)||'[]');}catch(e){}
 const saveQ=()=>{try{localStorage.setItem(QKEY,JSON.stringify(queue));}catch(e){}};
-function saveCache(){try{localStorage.setItem(CACHE,JSON.stringify({tasks:all(),lists:LISTS,exports:exportsList,at:sync.at}));}catch(e){}}
-function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c){tasks.clear();(c.tasks||[]).forEach(t=>tasks.set(t.id,t));if(c.lists)LISTS=Object.assign({},DEFAULT_LISTS,c.lists);exportsList=c.exports||[];sync.at=c.at||null;loaded=true;}}catch(e){}}
+function saveCache(){try{localStorage.setItem(CACHE,JSON.stringify({tasks:all(),lists:LISTS,exports:exportsList,processes:PROCS,at:sync.at}));}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c){tasks.clear();(c.tasks||[]).forEach(t=>tasks.set(t.id,t));if(c.lists)LISTS=Object.assign({},DEFAULT_LISTS,c.lists);exportsList=c.exports||[];PROCS=c.processes||[];sync.at=c.at||null;loaded=true;}}catch(e){}}
 class ApiError extends Error{constructor(code,msg){super(msg||code);this.code=code;}}
 async function api(action,payload,conn){
   const c=conn||CONN;if(!c)throw new ApiError('no_conn');
@@ -391,10 +424,10 @@ async function api(action,payload,conn){
   try{r=await fetch(c.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({action,key:c.key,user:PROFILE||''},payload||{})),redirect:'follow'});}
   catch(e){throw new ApiError('network','Немає зв’язку з Google');}
   let j;try{j=await r.json();}catch(e){throw new ApiError('bad_response','Сервер повернув не JSON — перевірте URL розгортання (має закінчуватися на /exec) і доступ «Усі»');}
-  if(!j.ok&&!j.conflict){const M={forbidden:'Це особиста задача іншого користувача',unauthorized:'Невірний ключ доступу',no_title:'Порожній текст задачі'};throw new ApiError(j.error||'server',M[j.error]||j.message||j.error);}
+  if(!j.ok&&!j.conflict){const M={forbidden:'Це особиста задача іншого користувача',unauthorized:'Невірний ключ доступу',no_title:'Порожній текст задачі',unknown_action:'Оновіть Code.gs в Apps Script і створіть нову версію розгортання'};throw new ApiError(j.error||'server',M[j.error]||j.message||j.error);}
   return j;
 }
-function applyQueued(){queue.forEach(op=>{if(op.op==='upsert')tasks.set(op.task.id,Object.assign({},tasks.get(op.task.id)||{},op.task));else if(op.op==='delete')tasks.delete(op.id);});}
+function applyQueued(){queue.forEach(op=>{if(op.op==='upsert')tasks.set(op.task.id,Object.assign({},tasks.get(op.task.id)||{},op.task));else if(op.op==='delete')tasks.delete(op.id);else if(op.op==='saveProcs')PROCS=op.processes;});}
 async function refresh(silent){
   if(!CONN)return;
   if(queue.length)await flush();
@@ -402,7 +435,8 @@ async function refresh(silent){
   try{
     const j=await api('list');
     tasks.clear();(j.tasks||[]).forEach(t=>tasks.set(t.id,t));applyQueued();
-    LISTS=Object.assign({},DEFAULT_LISTS,j.lists||{});exportsList=j.exports||[];
+    LISTS=Object.assign({},DEFAULT_LISTS,j.lists||{});exportsList=j.exports||[];PROCS=j.processes||[];
+    if(!('processes' in j)&&!refresh.warned){refresh.warned=true;toast('Серверна частина застаріла: оновіть Code.gs і створіть нову версію розгортання — інакше підзадачі не збережуться');}
     loaded=true;sync={state:'ok',at:new Date().toISOString(),err:''};saveCache();
   }catch(e){sync.state=e.code==='network'?'offline':'error';sync.err=e.message;if(e.code==='unauthorized')sync.err='Невірний ключ доступу';}
   render();
@@ -412,7 +446,7 @@ async function flush(){
   try{
     while(queue.length){
       const op=queue[0];let j;
-      try{j=op.op==='upsert'?await api('upsert',{task:op.task,base:op.base}):op.op==='delete'?await api('delete',{id:op.id}):await api('saveLists',{lists:op.lists});}
+      try{j=op.op==='upsert'?await api('upsert',{task:op.task,base:op.base}):op.op==='delete'?await api('delete',{id:op.id}):op.op==='saveProcs'?await api('saveProcesses',{processes:op.processes}):await api('saveLists',{lists:op.lists});}
       catch(e){sync.state=e.code==='network'?'offline':'error';sync.err=e.message;
         if(e.code!=='network'&&e.code!=='bad_response'){queue.shift();saveQ();toast('Не збережено в таблиці: '+e.message);continue;}
         break;}
@@ -421,11 +455,13 @@ async function flush(){
       else if(op.op==='upsert'&&j.task){const cur=tasks.get(j.task.id);if(!queue.some(q=>q.op==='upsert'&&q.task.id===j.task.id))tasks.set(j.task.id,j.task);else if(cur)cur.updatedAt=j.task.updatedAt;
         queue.forEach(q=>{if(q.op==='upsert'&&q.task.id===j.task.id)q.base=j.task.updatedAt;});}
       else if(op.op==='saveLists'&&j.lists)LISTS=Object.assign({},DEFAULT_LISTS,j.lists);
+      else if(op.op==='saveProcs'&&j.processes&&!queue.some(q=>q.op==='saveProcs'))PROCS=j.processes;
       sync={state:'ok',at:new Date().toISOString(),err:''};
     }
   }finally{flushing=false;saveCache();render();}
 }
 async function putTask(t){
+  if(subsOf(t).length)t=Object.assign({},t,{plan:sumSubs(t.subs,'plan'),fact:sumSubs(t.subs,'fact')});
   const id=t.id||newId();const prev=tasks.get(id);S.focusId=id;
   const body=Object.assign({},t,{id});delete body.nextMade;
   tasks.set(id,Object.assign({},t,{id}));
@@ -436,6 +472,7 @@ async function putTask(t){
   return id;
 }
 async function removeTask(id){tasks.delete(id);queue=queue.filter((q,k)=>k===0||!(q.op==='upsert'&&q.task.id===id));queue.push({op:'delete',id});saveQ();saveCache();flush();}
+async function putProcs(){queue.push({op:'saveProcs',processes:PROCS});saveQ();saveCache();flush();}
 async function putLists(){queue.push({op:'saveLists',lists:LISTS});saveQ();flush();}
 const nextN=()=>all().reduce((m,t)=>Math.max(m,num(t.n)),0)+1;
 
@@ -451,6 +488,7 @@ async function boot(){
 
 /* ---------- navigation ---------- */
 const ICON={
+  proc:'<rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h6M18 9v3a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9M12 13v2"/>',
  profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
  connect:'<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>',
  today:'<path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/>',
@@ -462,7 +500,7 @@ const ICON={
  rep:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const VIEWS_ALL=[['today','Сьогодні'],['tasks','Задачі'],['kanban','Канбан'],['inbox','Без дати'],['plan','План'],['cal','Календар'],['rep','Звіти'],['set','Довідники']];
+const VIEWS_ALL=[['today','Сьогодні'],['tasks','Задачі'],['kanban','Канбан'],['inbox','Без дати'],['plan','План'],['cal','Календар'],['rep','Звіти'],['proc','Процеси'],['set','Довідники']];
 function renderNav(){
   const VIEWS=!CONN?[['connect','Підключення']]:!PROFILE?[['profile','Профіль']]:VIEWS_ALL;
   const openN=all().filter(t=>!isClosed(t)).length;
@@ -490,10 +528,18 @@ function taskRow(t,opt){
   ${isPersonal(t)?'<span class="lock">🔒 особиста</span>':''}
   ${t.prio&&prank(t.prio)<=2?`<span class="chip p${prank(t.prio)}">${esc(t.prio)}</span>`:(t.prio?`<span class="chip">${esc(t.prio)}</span>`:'')}
   ${stChip(t.status)}
+  ${subChip(t)}
   <span class="due">${t.start?fmt(t.start):'без дати'}${t.due?' → '+fmt(t.due):''}${over?' · прострочено':''}</span>
   ${num(t.plan)||num(t.fact)?`<span>${h(num(t.plan))}${num(t.fact)?' / '+h(num(t.fact)):''} год</span>`:''}
   ${t.comment?`<span title="${esc(t.comment)}">💬</span>`:''}
-  </div>${flagRow(t)}</div>${flagBtn(t)}</div>`;
+  </div>${flagRow(t)}${subPanel(t)}</div>${flagBtn(t)}</div>`;
+}
+const subChip=t=>{const a=subStat(t);if(!a.n)return '';const on=S.subOpen.has(t.id);return `<button type="button" class="chip subchip ${a.done===a.n?'all':''} ${on?'on':''}" data-subtoggle="${t.id}" title="Підзадачі: показати / сховати" aria-expanded="${on}">☑ ${a.done}/${a.n} ${on?'▴':'▾'}</button>`;};
+function subPanel(t){
+  if(!subsOf(t).length||!S.subOpen.has(t.id))return '';
+  const a=subsOf(t);
+  return `<div class="subs">${a.map((x,i)=>`<div class="sbr ${x.done?'dn':''}"><button type="button" class="sbchk ${x.done?'on':''}" data-subdone="${t.id}:${i}" aria-label="${x.done?'Зняти відмітку':'Підзадача виконана'}">✓</button><span class="sbt">${esc(x.title)}${x.owner&&x.owner!==t.owner?` <span class="who">${ava(x.owner)}${esc(x.owner)}</span>`:''}</span><span class="sbh">${x.plan===''||x.plan==null?'—':h(num(x.plan))} год</span><input class="sbf" type="number" step="0.5" min="0" inputmode="decimal" data-subfact="${t.id}:${i}" value="${esc(x.fact===''||x.fact==null?'':x.fact)}" placeholder="факт" aria-label="Факт, год"></div>`).join('')}
+  <div class="sbsum">Разом: план ${h(num(sumSubs(a,'plan')))} · факт ${h(num(sumSubs(a,'fact')))} год · готово ${subStat(t).done}/${a.length}</div></div>`;
 }
 const emptyBox=(title,txt)=>`<div class="empty"><b>${title}</b>${txt||''}</div>`;
 
@@ -527,7 +573,7 @@ function filtered(){
   const q=S.q.trim().toLowerCase();
   return all().filter(t=>(S.showDone||!isClosed(t))
     &&(!S.fDir||(t.dir||'')===(S.fDir==='__none'?'':S.fDir))
-    &&(!S.fOwner||(t.owner||'')===(S.fOwner==='__none'?'':S.fOwner))
+    &&(!S.fOwner||(S.fOwner==='__none'?!t.owner:ownsT(t,S.fOwner)))
     &&(!S.fBy||(S.fBy==='byme'?(!!PROFILE&&authorOf(t)===PROFILE&&(t.owner||'')!==PROFILE):(!!PROFILE&&(t.owner||'')===PROFILE&&!!authorOf(t)&&authorOf(t)!==PROFILE)))
     &&(!S.fStatus||(S.fStatus==='__over'?isOver(t):t.status===S.fStatus))
     &&(!S.mine||mineT(t))
@@ -619,8 +665,8 @@ function kCard(t){
    <label>Напрям<select data-inline="${t.id}" data-field="dir">${opts(LISTS.dirs,t.dir||'','—')}</select></label>
    <label>Взяти в роботу<input type="date" data-inline="${t.id}" data-field="start" value="${esc(t.start||'')}"></label>
    <label>Строк<input type="date" data-inline="${t.id}" data-field="due" value="${esc(t.due||'')}"></label>
-   <label>План, год<input type="number" step="0.5" min="0" data-inline="${t.id}" data-field="plan" value="${esc(t.plan==null?'':t.plan)}"></label>
-   <label>Факт, год<input type="number" step="0.5" min="0" data-inline="${t.id}" data-field="fact" value="${esc(t.fact==null?'':t.fact)}"></label>
+   <label>План, год<input type="number" step="0.5" min="0" data-inline="${t.id}" data-field="plan" value="${esc(t.plan==null?'':t.plan)}"${subsOf(t).length?' readonly title="Сума по підзадачах"':''}></label>
+   <label>Факт, год<input type="number" step="0.5" min="0" data-inline="${t.id}" data-field="fact" value="${esc(t.fact==null?'':t.fact)}"${subsOf(t).length?' readonly title="Сума по підзадачах"':''}></label>
    <div class="row"><button class="btn" data-kbshift="${t.id}:1" title="Перенести старт і строк на 1 день">+1 день</button><button class="btn" data-kbshift="${t.id}:7" title="Перенести старт і строк на тиждень">+1 тиждень</button><button class="btn ghost" data-edit="${t.id}">Уся картка</button></div>
   </div>`:'';
   return `<div class="kc ${over?'over':''} ${done?'isdone':''} ${open?'open':''}${flagAttr(t)}" data-edit="${t.id}" draggable="${open?'false':'true'}" data-drag="${t.id}">
@@ -631,13 +677,14 @@ function kCard(t){
   ${authorChip(t)}
   ${t.prio?`<span class="chip ${prank(t.prio)<=2?'p'+prank(t.prio):''}">${esc(t.prio)}</span>`:''}
   ${stChip(t.status)}
+  ${subChip(t)}
   <span class="due">${deadline(t)?(t.due?'до '+fmt(t.due):fmt(t.start)):'без дати'}</span>
   ${num(t.plan)?`<span>${h(num(t.plan))} год</span>`:''}
-  </div>${flagRow(t)}${ed}</div></div>`;
+  </div>${flagRow(t)}${subPanel(t)}${ed}</div></div>`;
 }
 function vKanban(){
   const q=S.kbQ.trim().toLowerCase();
-  const list=all().filter(t=>(S.kbDone||!isClosed(t))&&(!S.kbMine||mineT(t))&&(!S.flagOnly||t.flag)&&(!S.kbOwner||(t.owner||'')===(S.kbOwner==='__none'?'':S.kbOwner))&&(!q||((t.title||'')+' '+(t.comment||'')).toLowerCase().includes(q)));
+  const list=all().filter(t=>(S.kbDone||!isClosed(t))&&(!S.kbMine||mineT(t))&&(!S.flagOnly||t.flag)&&(!S.kbOwner||(S.kbOwner==='__none'?!t.owner:ownsT(t,S.kbOwner)))&&(!q||((t.title||'')+' '+(t.comment||'')).toLowerCase().includes(q)));
   const m=new Map();LISTS.dirs.forEach(d=>m.set(d,[]));
   list.forEach(t=>{const k=t.dir&&m.has(t.dir)?t.dir:(t.dir||'');if(!m.has(k))m.set(k,[]);m.get(k).push(t);});
   let cols=[...m.entries()].filter(([k,l])=>S.kbEmpty||l.length);
@@ -720,12 +767,13 @@ function head(title,label,key){
 }
 function breakdown(list,key,extra){
   const order=key==='dir'?LISTS.dirs:key==='owner'?LISTS.owner:LISTS.func;
-  const m=new Map();list.forEach(t=>{const k=t[key]||'';if(!m.has(k))m.set(k,[]);m.get(k).push(t);});
+  let m=new Map();list.forEach(t=>{const k=t[key]||'';if(!m.has(k))m.set(k,[]);m.get(k).push(t);});
+  const U=key==='owner'?ownerUnits(list):null;if(U)m=new Map([...U].map(([k,e])=>[k,e.tasks]));
   if(!m.size)return `<div class="card">${emptyBox('Немає даних за період')}</div>`;
   const tot=list.length||1;const maxP=Math.max(1,...[...m.values()].map(l=>l.length));
   const keys=[...m.keys()].sort((a,b)=>m.get(b).length-m.get(a).length);
   return `<div class="tbl-wrap"><table><thead><tr><th>${key==='dir'?'Напрям':key==='owner'?'Виконавець':'Функція'}</th><th class="n">Задач</th><th class="n">Виконано</th><th class="n">Відкр.</th><th class="n">Простр.</th><th class="n">План, год</th><th class="n">Факт, год</th><th>Частка</th></tr></thead><tbody>
-  ${keys.map(k=>{const l=m.get(k);const c=key==='dir'?dirColor(k):'var(--honey)';return `<tr><td><i class="dot" style="background:${c}"></i> ${esc(k||'—')}</td><td class="n">${l.length}</td><td class="n">${l.filter(isDone).length}</td><td class="n">${l.filter(t=>!isClosed(t)).length}</td><td class="n ${l.filter(isOver).length?'warn':''}">${l.filter(isOver).length}</td><td class="n">${h(l.reduce((s,t)=>s+num(t.plan),0))}</td><td class="n">${h(l.reduce((s,t)=>s+num(t.fact),0))}</td><td><div class="bar"><i style="width:${l.length/maxP*100}%;background:${c}"></i></div> <span class="sub">${Math.round(l.length/tot*100)}%</span></td></tr>`;}).join('')}
+  ${keys.map(k=>{const l=m.get(k);const c=key==='dir'?dirColor(k):'var(--honey)';return `<tr><td><i class="dot" style="background:${c}"></i> ${esc(k||'—')}</td><td class="n">${l.length}</td><td class="n">${l.filter(isDone).length}</td><td class="n">${l.filter(t=>!isClosed(t)).length}</td><td class="n ${l.filter(isOver).length?'warn':''}">${l.filter(isOver).length}</td><td class="n">${h(U?U.get(k).plan:l.reduce((s,t)=>s+num(t.plan),0))}</td><td class="n">${h(U?U.get(k).fact:l.reduce((s,t)=>s+num(t.fact),0))}</td><td><div class="bar"><i style="width:${l.length/maxP*100}%;background:${c}"></i></div> <span class="sub">${Math.round(l.length/tot*100)}%</span></td></tr>`;}).join('')}
   </tbody></table></div>`;
 }
 
@@ -932,7 +980,7 @@ const initials=n=>{const p=String(n||'').trim().split(/[\s.]+/).filter(Boolean);
 const whoColor=n=>{let i=7;for(const c of String(n||''))i=(i*31+c.charCodeAt(0))>>>0;return PAL[i%PAL.length];};
 const ava=n=>`<span class="ava" style="background:${n?whoColor(n):'#9AA0AE'}">${esc(n?initials(n):'—')}</span>`;
 const who=n=>`<span class="who ${n?'':'none'}">${ava(n)}${esc(n||'без виконавця')}</span>`;
-const mineT=t=>!!PROFILE&&((t.owner||'')===PROFILE||(t.ownerUser||'')===PROFILE);
+const mineT=t=>!!PROFILE&&((t.owner||'')===PROFILE||(t.ownerUser||'')===PROFILE||subsOf(t).some(x=>x.owner===PROFILE));
 const isPersonal=t=>t.vis==='Особиста';
 const authorOf=t=>t.author||t.ownerUser||'';
 const authorChip=t=>{const a=authorOf(t);return a&&a!==(t.owner||'')?`<span class="by" title="Доручив(ла): ${esc(a)}">від ${ava(a)}<b>${esc(a)}</b></span>`:'';};
@@ -963,7 +1011,7 @@ function render(){
   if(S.focusId){const el=document.querySelector(`[data-edit="${S.focusId}"]`);
     if(el&&el.getBoundingClientRect)anchor={id:S.focusId,top:el.getBoundingClientRect().top};}
   renderNav();
-  const V={connect:vConnect,profile:vProfile,today:vToday,tasks:vTasks,kanban:vKanban,inbox:vInbox,plan:vPlan,cal:vCal,rep:vRep,set:vSet}[S.view];
+  const V={connect:vConnect,profile:vProfile,today:vToday,tasks:vTasks,kanban:vKanban,inbox:vInbox,plan:vPlan,cal:vCal,rep:vRep,proc:vProc,set:vSet}[S.view];
   const bd=document.getElementById('board');const bx=bd?bd.scrollLeft:0;
   $('#main').innerHTML=V();
   const restore=()=>{
@@ -988,6 +1036,18 @@ function render(){
 }
 
 /* ---------- task dialog ---------- */
+const newSid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function subRow(x){x=x||{};const ow=x.owner||'';
+  return `<div class="srow" data-sid="${esc(x.id||newSid())}"><input type="checkbox" class="sdone" ${x.done?'checked':''} aria-label="Готово"><input type="text" class="stitle" value="${esc(x.title||'')}" placeholder="Підзадача" autocomplete="off"><select class="sowner" aria-label="Виконавець підзадачі">${opts(LISTS.owner.includes(ow)||!ow?LISTS.owner:[ow].concat(LISTS.owner),ow,'як у задачі')}</select><input type="number" class="splan" step="0.5" min="0" inputmode="decimal" value="${esc(x.plan===''||x.plan==null?'':x.plan)}" placeholder="план"><input type="number" class="sfact" step="0.5" min="0" inputmode="decimal" value="${esc(x.fact===''||x.fact==null?'':x.fact)}" placeholder="факт"><button type="button" class="btn ghost sm" data-subdel="1" aria-label="Видалити підзадачу">✕</button></div>`;}
+function readSubRows(){return [...document.querySelectorAll('#subrows .srow')].map(r=>({id:r.dataset.sid||'',title:r.querySelector('.stitle').value.trim(),owner:r.querySelector('.sowner').value,plan:r.querySelector('.splan').value===''?'':num(r.querySelector('.splan').value),fact:r.querySelector('.sfact').value===''?'':num(r.querySelector('.sfact').value),done:r.querySelector('.sdone').checked})).filter(x=>x.title);}
+function syncSubs(){
+  const fm=$('#tf');if(!fm)return;const f=fm.elements;const a=readSubRows();const has=document.querySelectorAll('#subrows .srow').length>0;
+  [f.plan,f.fact].forEach(el=>{el.readOnly=has;el.title=has?'Рахується як сума по підзадачах':'';});
+  if(has){f.plan.value=sumSubs(a,'plan');f.fact.value=sumSubs(a,'fact');}
+  $('#subsum').textContent=a.length?`Σ план ${h(num(sumSubs(a,'plan')))} · факт ${h(num(sumSubs(a,'fact')))} год · готово ${a.filter(x=>x.done).length}/${a.length}`:'годин задачі — вручну, або розбийте на підзадачі';
+}
+function addSubRow(x,focus){const box=$('#subrows');if(!box)return;box.insertAdjacentHTML('beforeend',subRow(x));syncSubs();if(focus){const r=box.lastElementChild.querySelector('.stitle');if(r)r.focus();}}
+function setSubRows(arr){const box=$('#subrows');box.innerHTML=arr.map(x=>subRow(x)).join('');syncSubs();}
 function openTask(id,preset){
   const t=id?Object.assign({},tasks.get(id)):Object.assign({n:nextN(),start:today(),status:'Зробити',period:'Разова',type:'Опер',owner:PROFILE||'',author:PROFILE||'',ownerUser:PROFILE||'',vis:'Спільна',created:today()},preset||{});
   if(id&&t&&!t.author)t.author=t.ownerUser||'';
@@ -1007,6 +1067,11 @@ function openTask(id,preset){
    <label class="field s2">№<input type="number" name="n" value="${esc(t.n||'')}"></label>
    <label class="field s2">План, год<input type="number" step="0.5" min="0" name="plan" value="${esc(t.plan||'')}"></label>
    <label class="field s2">Факт, год<input type="number" step="0.5" min="0" name="fact" value="${esc(t.fact||'')}"></label>
+   <div class="s6 subsec" id="subsec"><div class="subhead"><b>Підзадачі</b><span class="sub" id="subsum"></span><div class="grow"></div>
+    <select id="procPick" aria-label="Процес"><option value="">Процес…</option>${PROCS.map((q,i)=>`<option value="${i}">${esc(q.name)}</option>`).join('')}</select><button type="button" class="btn sm" data-procapply="1" title="Підставити кроки процесу як підзадачі">Підставити</button><button type="button" class="btn sm" data-procsave="1" title="Зберегти підзадачі цієї задачі як шаблон процесу">Зберегти як процес</button></div>
+    <div id="procBox" style="display:none;gap:8px;flex-wrap:wrap;align-items:center"><input type="text" id="procName" placeholder="Назва процесу, напр. Запуск email-розсилки" style="flex:1;min-width:180px"><select id="procBasis" aria-label="Години в шаблон"><option value="plan">Години — з плану</option><option value="fact">Години — з факту</option></select><button type="button" class="btn pri sm" data-procsaveok="1">Зберегти процес</button></div>
+    <div id="subrows">${subsOf(t).map(x=>subRow(x)).join('')}</div>
+    <div><button type="button" class="btn sm" data-subadd="1">＋ Підзадача</button> <span class="sub">Enter у назві — наступна підзадача; вставте кілька рядків — розіб’ються на підзадачі.</span></div></div>
    <label class="field s6">Коментар<textarea name="comment" rows="2">${esc(t.comment||'')}</textarea></label>
    ${isDone(t)&&t.doneAt?`<div class="s6 sub">✓ Закрито ${fmt(t.doneAt)} — дата ставиться автоматично</div>`:''}
    <label class="tog s6"><input type="checkbox" name="personal" ${isPersonal(t)?'checked':''}> 🔒 Особиста задача — бачу тільки я${t.ownerUser&&t.ownerUser!==PROFILE?` <span class="sub">(власник: ${esc(t.ownerUser)})</span>`:''}</label>
@@ -1015,6 +1080,7 @@ function openTask(id,preset){
    ${id?`<button type="button" class="btn" data-dup="1">Дублювати</button><div class="grow"></div><button type="button" class="btn danger" data-del="1">Видалити</button>`:''}</footer></form>`;
   const fm=$('#tf');const f=fm.elements;
   f.start.addEventListener('change',()=>{const d=parse(f.start.value);$('#wk').value=d?isoWeek(d):'—';});
+  fm.dataset.process=t.process||'';syncSubs();
   f.status.className='stsel '+stKey(f.status.value);
   f.status.addEventListener('change',()=>{f.status.className='stsel '+stKey(f.status.value);});
   fm.addEventListener('submit',async e=>{e.preventDefault();
@@ -1027,6 +1093,8 @@ function openTask(id,preset){
     o.vis=f.personal.checked?'Особиста':'Спільна';
     if(!o.ownerUser)o.ownerUser=PROFILE||'';
     o.n=f.n.value?num(f.n.value):'';o.plan=f.plan.value?num(f.plan.value):'';o.fact=f.fact.value?num(f.fact.value):'';
+    o.subs=readSubRows();o.process=fm.dataset.process||'';
+    if(o.subs.length){o.plan=sumSubs(o.subs,'plan');o.fact=sumSubs(o.subs,'fact');}
     if(!o.title){f.title.focus();return;}
     if(o.status==='Виконано'){if(!o.doneAt)o.doneAt=today();}else o.doneAt='';
     const wasDone=editing&&isDone(tasks.get(editing));
@@ -1042,7 +1110,7 @@ function shiftBy(s,period){const d=parse(s);if(!d)return '';
 async function maybeRepeat(t){
   if(!t.start||!t.period||t.period==='Разова'||t.nextMade)return;
   const ns=shiftBy(t.start,t.period);if(!ns)return;
-  const c=Object.assign({},t);delete c.id;c.n=nextN();c.start=ns;c.due=t.due?shiftBy(t.due,t.period):'';c.status='Зробити';c.flag='';c.fact='';c.doneAt='';c.nextMade=false;c.created=today();
+  const c=Object.assign({},t);delete c.id;c.n=nextN();c.start=ns;c.due=t.due?shiftBy(t.due,t.period):'';c.status='Зробити';c.flag='';c.fact='';c.doneAt='';c.nextMade=false;c.created=today();c.subs=cleanSubsC(t.subs);
   await putTask(c);await putTask(Object.assign({},t,{nextMade:true}));
   toast('Регулярна задача: наступна створена на '+fmt(ns));
 }
@@ -1051,6 +1119,60 @@ async function toggle(id){
   if(isDone(t)){t.status='В роботі';t.doneAt='';await putTask(t);toast('Повернуто в роботу');}
   else{t.status='Виконано';t.doneAt=today();await putTask(t);await maybeRepeat(t);toast('Виконано ✓');}
   render();
+}
+
+
+/* ---------- процеси (шаблони підзадач) ---------- */
+const avg=(n,sum)=>n?sum/n:0;
+function procStats(p){
+  const ts=all().filter(t=>(t.process||'')===p.name);
+  const steps=p.steps.map(st=>{let np=0,sp=0,nf=0,sf=0;const key=(st.title||'').trim().toLowerCase();
+    ts.forEach(t=>subsOf(t).forEach(x=>{if((x.title||'').trim().toLowerCase()!==key)return;if(num(x.plan)>0){np++;sp+=num(x.plan);}if(num(x.fact)>0){nf++;sf+=num(x.fact);}}));
+    return {np,ap:avg(np,sp),nf,af:avg(nf,sf)};});
+  return {tasks:ts,steps};
+}
+function vProc(){
+  const cards=PROCS.map((p,i)=>{const st=procStats(p);const tp=p.steps.reduce((a,x)=>a+num(x.plan),0);const tf=st.steps.reduce((a,x)=>a+x.af,0);const anyF=st.steps.some(x=>x.nf);
+    return `<div class="card pcard"><div class="filters" style="margin:0 0 8px"><h2 style="margin:0">${esc(p.name)}</h2>${p.dir?`<span class="chip"><i class="dot" style="background:${dirColor(p.dir)}"></i>${esc(p.dir)}</span>`:''}<span class="sub">${st.tasks.length?`задач за процесом: ${st.tasks.length}`:'ще не застосовували'}</span><div class="grow"></div>
+     <button class="btn pri sm" data-proctask="${i}">＋ Задача з процесу</button><button class="btn sm" data-procedit="${i}">✎ Змінити</button>${anyF?`<button class="btn sm" data-procfact="${i}" title="Записати в шаблон середній факт зі виконаних задач">Підставити середній факт</button>`:''}<button class="btn ghost sm danger" data-procdel="${i}" aria-label="Видалити процес">✕</button></div>
+     <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Крок</th><th>Виконавець</th><th class="n">План шаблону, год</th><th class="n">Сер. план (n)</th><th class="n">Сер. факт (n)</th></tr></thead><tbody>
+     ${p.steps.map((x,k)=>{const q=st.steps[k];return `<tr><td>${k+1}</td><td>${esc(x.title)}</td><td>${esc(x.owner||'як у задачі')}</td><td class="n">${x.plan===''||x.plan==null?'—':h(num(x.plan))}</td><td class="n">${q.np?h(q.ap)+' ('+q.np+')':'—'}</td><td class="n">${q.nf?h(q.af)+' ('+q.nf+')':'—'}</td></tr>`;}).join('')}
+     <tr><td></td><td><b>Разом на процес</b></td><td></td><td class="n"><b>${h(tp)}</b></td><td class="n"></td><td class="n"><b>${anyF?h(tf):'—'}</b></td></tr></tbody></table></div></div>`;}).join('');
+  return `<div class="head"><h1>Процеси</h1><span class="sub">Шаблони типових підзадач із нормативом годин. Підставляються в задачу одним кліком.</span><div class="grow"></div><button class="btn pri" data-procnew="1">＋ Новий процес</button></div>
+  ${cards||emptyBox('Процесів ще немає','Відкрийте задачу, розбийте її на підзадачі й натисніть «Зберегти як процес» — або створіть шаблон тут.')}
+  <div class="hint">«Сер. план / Сер. факт» — середнє за підзадачами з такою ж назвою в усіх задачах цього процесу. Це допомагає підібрати реалістичний норматив.</div>`;
+}
+function stepRow(x){x=x||{};const ow=x.owner||'';
+  return `<div class="prow"><input type="text" class="stitle" value="${esc(x.title||'')}" placeholder="Крок / підзадача" autocomplete="off"><select class="sowner" aria-label="Виконавець">${opts(LISTS.owner.includes(ow)||!ow?LISTS.owner:[ow].concat(LISTS.owner),ow,'як у задачі')}</select><input type="number" class="splan" step="0.5" min="0" inputmode="decimal" value="${esc(x.plan===''||x.plan==null?'':x.plan)}" placeholder="год"><button type="button" class="btn ghost sm" data-stepdel="1" aria-label="Видалити крок">✕</button></div>`;}
+let procEditing=-1;
+function openProc(i){
+  const p=i>=0?PROCS[i]:{name:'',dir:'',steps:[{title:''},{title:''},{title:''}]};procEditing=i;
+  $('#dlg').innerHTML=`<form class="dlg" method="dialog" id="pf"><header><h3>${i>=0?'Процес: '+esc(p.name):'Новий процес'}</h3><div class="grow"></div><button type="button" class="btn ghost" data-close="1" aria-label="Закрити">✕</button></header>
+  <div class="bd"><label class="field s3">Назва процесу<input type="text" id="pName" value="${esc(p.name)}" ${i>=0?'readonly title="Назву не змінюємо: задачі посилаються на неї"':''} required></label>
+  <label class="field s3">Бізнес-напрям<select id="pDir">${opts(LISTS.dirs,p.dir||'','—')}</select></label>
+  <div class="s6 subsec"><div id="stepRows">${p.steps.map(x=>stepRow(x)).join('')}</div><div><button type="button" class="btn sm" data-stepadd="1">＋ Крок</button></div></div></div>
+  <footer><button type="submit" class="btn pri">Зберегти процес</button></footer></form>`;
+  $('#pf').addEventListener('submit',async e=>{e.preventDefault();
+    const name=$('#pName').value.trim().replace(/\s+/g,' ');if(!name){$('#pName').focus();return;}
+    const steps=[...document.querySelectorAll('#stepRows .prow')].map(r=>({title:r.querySelector('.stitle').value.trim(),owner:r.querySelector('.sowner').value,plan:r.querySelector('.splan').value===''?'':num(r.querySelector('.splan').value)})).filter(x=>x.title);
+    if(!steps.length){toast('Додайте хоча б один крок');return;}
+    const dup=PROCS.findIndex((q,k)=>k!==procEditing&&q.name.toLowerCase()===name.toLowerCase());
+    if(dup>=0){toast('Процес з такою назвою вже є');return;}
+    const o={name,dir:$('#pDir').value,steps};if(procEditing>=0)PROCS[procEditing]=o;else PROCS.push(o);
+    $('#dlg').close();await putProcs();toast('Процес збережено');render();});
+  $('#dlg').showModal();setTimeout(()=>{const el=i>=0?document.querySelector('#stepRows .stitle'):$('#pName');if(el)el.focus();},30);
+}
+function taskFromProc(p){return {dir:p.dir||'',process:p.name,subs:p.steps.map(x=>({id:'',title:x.title,owner:x.owner||'',plan:x.plan===undefined?'':x.plan,fact:'',done:false}))};}
+async function subUpdate(id,idx,patch){
+  const t=tasks.get(id);if(!t)return;const o=Object.assign({},t);o.subs=subsOf(t).map((x,k)=>k===idx?Object.assign({},x,patch):x);
+  const st=subStat(o);let msg='';
+  if('done' in patch){
+    if(st.n&&st.done===st.n&&!isClosed(o)){o.status='Виконано';o.doneAt=o.doneAt||today();msg='Усі підзадачі готові — задачу закрито';}
+    else if(st.done<st.n&&isDone(o)){o.status='В роботі';o.doneAt='';msg='Підзадачу відкрито — задачу повернуто в роботу';}
+    else if(st.done>0&&(o.status==='Зробити'||o.status==='Очікує плану')){o.status='В роботі';}
+  }
+  await putTask(o);if(!isDone(t)&&isDone(o))await maybeRepeat(o);
+  if(msg)toast(msg);render();
 }
 
 /* ---------- CSV ---------- */
@@ -1111,7 +1233,9 @@ function exportScope(scope){
 }
 function summaryRows(list,key,title){
   const m=new Map();list.forEach(t=>{const k=t[key]||'—';if(!m.has(k))m.set(k,[]);m.get(k).push(t);});
-  const rows=[...m.entries()].sort((a,b)=>b[1].length-a[1].length).map(([k,l])=>[k,l.length,l.filter(t=>!isClosed(t)).length,l.filter(isDone).length,l.filter(isOver).length,l.reduce((s,t)=>s+num(t.plan),0),l.reduce((s,t)=>s+num(t.fact),0)]);
+  const U=key==='owner'?ownerUnits(list):null;
+  if(U){m.clear();U.forEach((e,k)=>m.set(k||'—',e.tasks));}
+  const rows=[...m.entries()].sort((a,b)=>b[1].length-a[1].length).map(([k,l])=>{const e=U&&(U.get(k==='—'?'':k)||U.get(k));return [k,l.length,l.filter(t=>!isClosed(t)).length,l.filter(isDone).length,l.filter(isOver).length,e?e.plan:l.reduce((s,t)=>s+num(t.plan),0),e?e.fact:l.reduce((s,t)=>s+num(t.fact),0)];});
   return [[title,'Задач','Відкрито','Виконано','Прострочено','План, год','Факт, год']].concat(rows);
 }
 function buildSheets(sc,withSum){
@@ -1124,6 +1248,8 @@ function buildSheets(sc,withSum){
     sheets.push({name:'По виконавцях',rows:summaryRows(sc.list,'owner','Виконавець'),widths:[160,70,80,80,95,80,80]});
     if(sc.rep){const r=sc.rep;sheets.push({name:'Підсумок',rows:[['Показник','Значення'],['Звіт',r.label],['Період',fmt(r.F)+' – '+fmt(r.L)],['Заплановано на період',r.planned.length],['Виконано за період',r.done.length],['Виконано вчасно',r.onTime.length],['Прострочено зараз',r.over.length],['План, год',r.p],['Факт, год',r.f],['Норма, год',r.norm]],widths:[200,200]});}
   }
+  const subRows=[];list.forEach(t=>subsOf(t).forEach(x=>subRows.push([t.n===''||t.n==null?'':num(t.n),t.title||'',x.title||'',x.owner||t.owner||'',x.plan===''||x.plan==null?'':num(x.plan),x.fact===''||x.fact==null?'':num(x.fact),x.done?'так':''])));
+  if(subRows.length)sheets.push({name:'Підзадачі',rows:[['№ задачі','Задача','Підзадача','Виконавець','План, год','Факт, год','Готово']].concat(subRows),widths:[60,320,320,140,80,80,70],filter:true});
   sheets.push({name:'Інфо',rows:[['Вивантажено з планера HONEY',''],['Дата',new Date().toLocaleString('uk-UA')],['Вибірка',sc.label],['Задач',sc.list.length],['',''],['Це знімок на момент вивантаження. Робоча база — основна таблиця планера.','']],widths:[260,300]});
   return sheets;
 }
@@ -1157,9 +1283,39 @@ async function runExport(){
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{
   if(e.target.closest('.kedit input,.kedit select,.kedit label'))return;
-  const el=e.target.closest('[data-view],[data-new],[data-toggle],[data-edit],[data-grp],[data-group],[data-mode],[data-shift],[data-dayshift],[data-daytoday],[data-day],[data-act],[data-th],[data-close],[data-del],[data-dup],[data-kbsort],[data-kbdesc],[data-newdir],[data-kbopen],[data-kbshift],[data-gs],[data-setprofile],[data-fsz],[data-addowner],[data-ownok],[data-flag],[data-flagset],[data-repgroup],[data-replayout]');
+  if(e.target.closest('.subs')&&!e.target.closest('[data-subdone]'))return;
+  const el=e.target.closest('[data-view],[data-new],[data-toggle],[data-edit],[data-grp],[data-group],[data-mode],[data-shift],[data-dayshift],[data-daytoday],[data-day],[data-act],[data-th],[data-close],[data-del],[data-dup],[data-kbsort],[data-kbdesc],[data-newdir],[data-kbopen],[data-kbshift],[data-gs],[data-setprofile],[data-fsz],[data-addowner],[data-ownok],[data-flag],[data-flagset],[data-repgroup],[data-replayout],[data-subtoggle],[data-subdone],[data-subadd],[data-subdel],[data-procapply],[data-procsave],[data-procsaveok],[data-procnew],[data-procedit],[data-procdel],[data-procfact],[data-proctask],[data-stepadd],[data-stepdel]');
   if(S.flagMenu&&!(e.target.closest&&e.target.closest('[data-flag],[data-flagset],.flagrow'))){S.flagMenu=null;render();}
   if(!el)return;const d=el.dataset;
+  if(d.subtoggle){S.subOpen.has(d.subtoggle)?S.subOpen.delete(d.subtoggle):S.subOpen.add(d.subtoggle);render();return;}
+  if(d.subdone){const [sid,si]=d.subdone.split(':');const tt=tasks.get(sid);if(!tt)return;subUpdate(sid,+si,{done:!subsOf(tt)[+si].done});return;}
+  if(d.subadd!==undefined){addSubRow({},true);return;}
+  if(d.subdel!==undefined){el.closest('.srow').remove();syncSubs();return;}
+  if(d.procapply!==undefined){const k=$('#procPick').value;if(k===''){toast('Оберіть процес зі списку');return;}const pr=PROCS[+k];
+    if(readSubRows().length&&!confirm('Замінити поточні підзадачі кроками процесу «'+pr.name+'»?'))return;
+    setSubRows(taskFromProc(pr).subs);const fm=$('#tf');fm.dataset.process=pr.name;if(!fm.elements.dir.value&&pr.dir)fm.elements.dir.value=pr.dir;toast('Підставлено кроків: '+pr.steps.length);return;}
+  if(d.procsave!==undefined){const b=$('#procBox');if(b.style.display!=='none'){b.style.display='none';return;}
+    const cur=readSubRows();if(!cur.length){toast('Спершу додайте підзадачі');return;}
+    b.style.display='flex';$('#procName').value=$('#tf').dataset.process||'';$('#procBasis').value=cur.some(x=>num(x.fact)>0)?'fact':'plan';$('#procName').focus();return;}
+  if(d.procsaveok!==undefined){const name=($('#procName').value||'').trim().replace(/\s+/g,' ');if(!name){toast('Введіть назву процесу');$('#procName').focus();return;}
+    const basis=$('#procBasis').value;const fm=$('#tf');
+    const steps=readSubRows().map(x=>({title:x.title,owner:x.owner,plan:basis==='fact'&&num(x.fact)>0?x.fact:x.plan}));
+    const ix=PROCS.findIndex(q=>q.name.toLowerCase()===name.toLowerCase());
+    if(ix>=0&&!confirm('Процес «'+PROCS[ix].name+'» уже є. Оновити його шаблон?'))return;
+    const o={name:ix>=0?PROCS[ix].name:name,dir:fm.elements.dir.value||'',steps};if(ix>=0)PROCS[ix]=o;else PROCS.push(o);
+    await putProcs();fm.dataset.process=o.name;
+    $('#procPick').innerHTML='<option value="">Процес…</option>'+PROCS.map((q,k)=>`<option value="${k}">${esc(q.name)}</option>`).join('');
+    $('#procBox').style.display='none';toast('Процес збережено: '+o.name+' · '+steps.length+' кроків');return;}
+  if(d.procnew!==undefined){openProc(-1);return;}
+  if(d.procedit!==undefined){openProc(+d.procedit);return;}
+  if(d.procdel!==undefined){const pr=PROCS[+d.procdel];if(pr&&confirm('Видалити процес «'+pr.name+'»? Задачі залишаться, зникне лише шаблон.')){PROCS.splice(+d.procdel,1);await putProcs();render();}return;}
+  if(d.procfact!==undefined){const pr=PROCS[+d.procfact];if(!pr)return;const st=procStats(pr);
+    if(!confirm('Записати в шаблон «'+pr.name+'» середній фактичний час по кроках, де він є?'))return;
+    pr.steps=pr.steps.map((x,k)=>st.steps[k].nf?Object.assign({},x,{plan:Math.max(0.25,Math.round(st.steps[k].af*4)/4)}):x);
+    await putProcs();toast('Шаблон оновлено за середнім фактом');render();return;}
+  if(d.proctask!==undefined){openTask(null,taskFromProc(PROCS[+d.proctask]));return;}
+  if(d.stepadd!==undefined){const bx=$('#stepRows');bx.insertAdjacentHTML('beforeend',stepRow({}));bx.lastElementChild.querySelector('.stitle').focus();return;}
+  if(d.stepdel!==undefined){el.closest('.prow').remove();return;}
   if(d.view){S.view=d.view;render();window.scrollTo(0,0);return;}
   if(d.new!==undefined&&el.matches('[data-new]')){openTask(null,/^\d{4}/.test(d.new)?{start:d.new}:null);return;}
   if(d.toggle){e.stopPropagation();toggle(d.toggle);return;}
@@ -1198,7 +1354,7 @@ document.addEventListener('click',async e=>{
   if(d.newdir!==undefined&&el.matches('[data-newdir]')){openTask(null,d.newdir?{dir:d.newdir}:null);return;}
   if(d.close){$('#dlg').close();return;}
   if(d.del){if(confirm('Видалити задачу назавжди?')){const id=editing;$('#dlg').close();await removeTask(id);toast('Видалено');render();}return;}
-  if(d.dup){const t=Object.assign({},tasks.get(editing));delete t.id;t.n=nextN();t.status='Зробити';t.flag='';t.fact='';t.doneAt='';t.nextMade=false;$('#dlg').close();openTask(null,t);return;}
+  if(d.dup){const t=Object.assign({},tasks.get(editing));delete t.id;t.n=nextN();t.status='Зробити';t.flag='';t.fact='';t.doneAt='';t.nextMade=false;t.subs=cleanSubsC(t.subs);$('#dlg').close();openTask(null,t);return;}
   if(d.edit){openTask(d.edit);return;}
   if(d.grp){S.closed.has(d.grp)?S.closed.delete(d.grp):S.closed.add(d.grp);render();return;}
   if(d.group){S.group=d.group;render();return;}
@@ -1224,6 +1380,7 @@ document.addEventListener('click',async e=>{
   if(d.act==='copy'){const ta=$('#sumt');ta.select();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true;}catch(x){try{ok=document.execCommand('copy');}catch(y){}}toast(ok?'Скопійовано':'Виділено — скопіюйте вручну');return;}
 });
 document.addEventListener('input',e=>{const t=e.target;
+  if(t.closest&&t.closest('#subrows'))syncSubs();
   if(t.id==='q'){S.q=t.value;render();}
   if(t.id==='kbQ'){S.kbQ=t.value;render();}
 });
@@ -1248,6 +1405,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='repFrom'){S.repFrom=t.value;render();}
   else if(t.id==='repTo'){S.repTo=t.value;render();}
   else if(t.id==='imp'&&t.files[0]){const txt=await t.files[0].text();await importCSV(txt);}
+  else if(t.dataset.subfact){const [sid,si]=t.dataset.subfact.split(':');await subUpdate(sid,+si,{fact:t.value===''?'':num(t.value)});toast('Факт підзадачі збережено');}
   else if(t.dataset.inline){const id=t.dataset.inline,f=t.dataset.field;const prev=tasks.get(id);if(!prev)return;const o=Object.assign({},prev);
     let v=t.value;if(f==='plan'||f==='fact')v=v===''?'':num(v);
     if(o[f]===v)return;o[f]=v;
@@ -1265,6 +1423,20 @@ document.addEventListener('change',async e=>{const t=e.target;
 document.addEventListener('keydown',e=>{
   if(e.target&&e.target.id==='ownNew'&&e.key==='Enter'){e.preventDefault();const b=document.querySelector('[data-ownok]');if(b)b.click();return;}
 });
+document.addEventListener('keydown',e=>{const t=e.target;if(e.key!=='Enter'||!t.classList)return;
+  if(t.classList.contains('stitle')){e.preventDefault();if(!t.value.trim())return;
+    if(t.closest('#subrows')){const row=t.closest('.srow');row.insertAdjacentHTML('afterend',subRow({}));syncSubs();row.nextElementSibling.querySelector('.stitle').focus();}
+    else if(t.closest('#stepRows')){const row=t.closest('.prow');row.insertAdjacentHTML('afterend',stepRow({}));row.nextElementSibling.querySelector('.stitle').focus();}}
+  else if(t.id==='procName'){e.preventDefault();const b=document.querySelector('[data-procsaveok]');if(b)b.click();}
+  else if(t.tagName==='INPUT'&&t.closest&&t.closest('#subrows,#stepRows'))e.preventDefault();
+});
+document.addEventListener('paste',e=>{const t=e.target;if(!t.classList||!t.classList.contains('stitle'))return;
+  const txt=((e.clipboardData||window.clipboardData).getData('text')||'');const lines=txt.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(lines.length<2)return;e.preventDefault();
+  const sub=!!t.closest('#subrows');let last=t.closest('.srow,.prow');
+  lines.forEach((ln,k)=>{const c=ln.split('\t');const x={title:c[0].replace(/^([-•*]|\d+[.)])\s*/,'').trim(),plan:c[1]&&num(c[1])>0?num(c[1]):''};
+    if(k===0&&!t.value.trim()){t.value=x.title;if(x.plan!=='')last.querySelector('.splan').value=x.plan;return;}
+    last.insertAdjacentHTML('afterend',sub?subRow(x):stepRow(x));last=last.nextElementSibling;});
+  if(sub)syncSubs();});
 document.addEventListener('keydown',e=>{
   if($('#dlg').open)return;const tag=(e.target.tagName||'').toLowerCase();if(['input','textarea','select'].includes(tag))return;
   if(e.key==='n'||e.key==='т'){e.preventDefault();openTask(null);}
