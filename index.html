@@ -431,7 +431,7 @@ function toast(msg){const el=document.createElement('div');el.className='toast';
 /* ---------- state ---------- */
 const S={view:'today',day:today(),q:'',fDir:'',fOwner:'',fBy:'',fStatus:'',showDone:false,group:'dir',closed:new Set(),
   planMode:'week',planAnchor:today(),calMode:'month',calAnchor:today(),calDay:today(),ganttDir:'',ganttDone:false,
-  focusId:null,mine:false,kbMine:false,kbSort:'date',kbAll:false,kbOpen:new Set(),flagMenu:null,flagOnly:false,repGroup:'dir',repSort:'due',repLayout:'cols',kbDir:{date:1,start:1,num:-1,status:1,prio:1},tSort:'std',kbDone:false,kbEmpty:false,kbOwner:'',kbQ:'',repMode:'week',repAnchor:today(),repFrom:'',repTo:'',subOpen:new Set(),ldDay:today()};
+  focusId:null,mine:false,kbMine:false,kbSort:'date',kbAll:false,kbOpen:new Set(),flagMenu:null,flagOnly:false,repGroup:'dir',repSort:'due',repLayout:'cols',kbDir:{date:1,start:1,num:-1,status:1,prio:1},tSort:'std',kbDone:false,kbEmpty:false,kbOwner:'',kbQ:'',repMode:'week',repAnchor:today(),repFrom:'',repTo:'',subOpen:new Set(),ldDay:today(),calMine:true};
 
 /* ---------- storage ---------- */
 const LKEY='honey-planner-v1';
@@ -439,7 +439,7 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-12-02 · v1.11';
+const APP_VERSION='2026-12-02 · v1.12';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';
@@ -829,22 +829,24 @@ function breakdown(list,key,extra){
 }
 
 /* ---------- view: calendar & gantt ---------- */
+const calOk=t=>!S.calMine||!PROFILE||ownsT(t,PROFILE)||(!t.owner&&(t.ownerUser||'')===PROFILE);
+const calAll=()=>all().filter(calOk);
 function vCal(){
   const a=parse(S.calAnchor);
-  const top=`<div class="head"><h1>Календар</h1><div class="seg"><button class="${S.calMode==='month'?'on':''}" data-mode="cal:month">Місяць</button><button class="${S.calMode==='gantt'?'on':''}" data-mode="cal:gantt">Гант</button></div><div class="grow"></div>${periodNav(S.calMode==='month'?`${MONTHS[a.getMonth()]} ${a.getFullYear()}`:`20 тижнів від ${fmt(iso(addDays(monday(a),-14)))}`,'cal')}</div>`;
+  const top=`<div class="head"><h1>Календар</h1><div class="seg"><button class="${S.calMode==='month'?'on':''}" data-mode="cal:month">Місяць</button><button class="${S.calMode==='gantt'?'on':''}" data-mode="cal:gantt">Гант</button></div><label class="tog" title="Показувати лише задачі, де ви виконавець (або підзадачі ваші)"><input type="checkbox" id="calMine" ${S.calMine?'checked':''}> Лише мої</label><div class="grow"></div>${periodNav(S.calMode==='month'?`${MONTHS[a.getMonth()]} ${a.getFullYear()}`:`20 тижнів від ${fmt(iso(addDays(monday(a),-14)))}`,'cal')}</div>`;
   if(S.calMode==='gantt')return top+gantt(a);
   const first=new Date(a.getFullYear(),a.getMonth(),1),last=new Date(a.getFullYear(),a.getMonth()+1,0);
   ensureEvents(iso(monday(first)),iso(addDays(monday(first),41)));
   let cells=WD.map(w=>`<div class="wd">${w}</div>`).join('');const t0=today();
   for(let d=monday(first);d<=last||d.getDay()!==1;d=addDays(d,1)){
-    const s=iso(d);const st=sortT(all().filter(t=>t.start===s));const du=all().filter(t=>t.due===s&&t.start!==s&&!isClosed(t));
+    const s=iso(d);const st=sortT(calAll().filter(t=>t.start===s));const du=calAll().filter(t=>t.due===s&&t.start!==s&&!isClosed(t));
     cells+=`<div class="cell ${d.getMonth()!==a.getMonth()?'out':''} ${s===t0?'today':''} ${s===S.calDay?'sel':''}" data-day="${s}">
     <div class="num"><b>${d.getDate()}</b>${du.length?`<span title="Строки">⏰${du.length}</span>`:''}${CALSTATE!=='off'&&(EV.get(s)||[]).length?`<span title="Зустрічі в календарі">📅${EV.get(s).length}</span>`:''}</div>
     ${st.slice(0,3).map(t=>`<div class="cchip ${isClosed(t)?'dn':''}" style="--c:${dirColor(t.dir)}">${esc(t.title)}</div>`).join('')}
     ${st.length>3?`<div class="cmore">ще ${st.length-3}</div>`:''}
     <div class="dots">${st.slice(0,6).map(t=>`<i class="dot" style="background:${dirColor(t.dir)}"></i>`).join('')}</div></div>`;
   }
-  const sel=S.calDay;const sl=sortT(all().filter(t=>t.start===sel||t.due===sel));
+  const sel=S.calDay;const sl=sortT(calAll().filter(t=>t.start===sel||t.due===sel));
   return top+`<div class="cal">${cells}</div>
   <h2>${fmt(sel)} <span class="sub">— старт і строки цього дня</span> <button class="btn sm" data-new="${sel}">+ Задача на цей день</button></h2>
   <div class="list">${sl.length?sl.map(t=>taskRow(t)).join(''):emptyBox('На цей день нічого немає')}</div>${evList(sel)}`;
@@ -852,7 +854,7 @@ function vCal(){
 function gantt(a){
   const start=addDays(monday(a),-14);const W=20;const weeks=[...Array(W)].map((_,i)=>addDays(start,i*7));
   const ws=iso(weeks[0]),we=iso(addDays(weeks[W-1],6));const cw=iso(monday(new Date()));
-  const l=sortT(all().filter(t=>t.start&&(S.ganttDone||!isClosed(t))&&(!S.ganttDir||(t.dir||'')===S.ganttDir)&&t.start<=we&&(t.due||t.start)>=ws)).sort((x,y)=>x.start.localeCompare(y.start));
+  const l=sortT(calAll().filter(t=>t.start&&(S.ganttDone||!isClosed(t))&&(!S.ganttDir||(t.dir||'')===S.ganttDir)&&t.start<=we&&(t.due||t.start)>=ws)).sort((x,y)=>x.start.localeCompare(y.start));
   let mh='',prev=-1,span=0,cells=[];
   weeks.forEach(w=>{const mm=w.getMonth();if(mm!==prev){if(span)cells.push([prev,span]);prev=mm;span=1;}else span++;});cells.push([prev,span]);
   mh=cells.map(([m,s])=>`<th colspan="${s}">${MON_S[m]}</th>`).join('');
@@ -1530,6 +1532,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='repFrom'){S.repFrom=t.value;render();}
   else if(t.id==='repTo'){S.repTo=t.value;render();}
   else if(t.id==='imp'&&t.files[0]){const txt=await t.files[0].text();await importCSV(txt);}
+  else if(t.id==='calMine'){S.calMine=t.checked;render();}
   else if(t.id==='ldPick'){if(t.value){S.ldDay=t.value;render();}}
   else if(t.dataset.logval!==undefined){const [tid,sid]=t.dataset.logval.split('|');await logHours(S.ldDay,tid,sid,t.value===''?0:num(t.value));render();}
   else if(t.dataset.subfact){const [sid,si]=t.dataset.subfact.split(':');await subUpdate(sid,+si,{fact:t.value===''?'':num(t.value)});toast('Факт підзадачі збережено');}
