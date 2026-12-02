@@ -355,17 +355,32 @@ const tasks=new Map();
 let PROCS=[];
 const LOG=new Map();
 /* події Google Календаря (лише читання, лише для налаштованого профілю) */
-const EV=new Map(),EVK={};let CALSTATE='unknown';
+const EV=new Map(),EVK={};let CALSTATE='unknown',CALINFO={state:'unknown'};
 async function loadEvents(from,to){
   const j=await api('events',{from,to});
-  if(j.status==='off'){CALSTATE='off';return;}
-  CALSTATE='ok';for(let d=parse(from);d&&iso(d)<=to;d=addDays(d,1))EV.delete(iso(d));
+  if(j.status==='off'){CALSTATE='off';CALINFO={state:'off',reason:j.reason||'',profile:j.profile||''};return;}
+  CALSTATE='ok';CALINFO={state:'ok',count:(j.events||[]).length,from,to};for(let d=parse(from);d&&iso(d)<=to;d=addDays(d,1))EV.delete(iso(d));
   (j.events||[]).forEach(e=>{if(!EV.has(e.date))EV.set(e.date,[]);EV.get(e.date).push(e);});
 }
 function ensureEvents(from,to){
   if(!CONN||!PROFILE||CALSTATE==='off')return;const k=from+'|'+to;if(EVK[k]&&Date.now()-EVK[k]<3e5)return;EVK[k]=Date.now();
   loadEvents(from,to).then(()=>{if(['day','cal','today'].includes(S.view)&&!$('#dlg').open)render();})
-   .catch(e=>{if(e.code==='unknown_action')CALSTATE='off';else if(CALSTATE!=='ok')CALSTATE='err';EVK[k]=Date.now()-3e5+30000;});
+   .catch(e=>{if(e.code==='unknown_action'){CALSTATE='off';CALINFO={state:'old_server'};}else{if(CALSTATE!=='ok')CALSTATE='err';CALINFO={state:'err',msg:e.message};}EVK[k]=Date.now()-3e5+30000;});
+}
+function calStatusText(){const c=CALINFO;
+  if(c.state==='ok')return `✓ Підключено. Подій у календарі на найближчі 7 днів: ${c.count}`;
+  if(c.state==='old_server')return '⚠ Сервер Apps Script не оновлений (немає підтримки календаря): вставте новий Code.gs і створіть нову версію розгортання.';
+  if(c.state==='err')return '⚠ Помилка: '+(c.msg||'невідома');
+  if(c.state==='off'){
+    if(c.reason==='not_configured')return '⚠ Календар не налаштований: в Apps Script меню «🐝 Планер → 📅 Календар: налаштувати».';
+    if(c.reason==='other_profile')return `⚠ Календар налаштований для профілю «${c.profile}», а ви зайшли як «${PROFILE||'—'}». Імена мають збігатися до символа.`;
+    return '⚠ Календар вимкнений для цього профілю або не налаштований (сервер не повідомив причину — оновіть Code.gs).';}
+  return 'Ще не перевірявся — натисніть «Перевірити зараз».';}
+async function checkCalendar(){
+  CALSTATE='unknown';CALINFO={state:'unknown'};Object.keys(EVK).forEach(k=>delete EVK[k]);EV.clear();
+  const f=today(),t=iso(addDays(parse(f),7));
+  try{await loadEvents(f,t);}catch(e){if(e.code==='unknown_action'){CALSTATE='off';CALINFO={state:'old_server'};}else{CALSTATE='err';CALINFO={state:'err',msg:e.message};}}
+  render();
 }
 const evLogId=(D,e)=>'c'+D+'|'+e.id+'|'+(e.start||'');
 const evTime=e=>e.allDay?'увесь день':esc(e.start)+'–'+esc(e.end);
@@ -440,7 +455,7 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-12-02 · v1.13';
+const APP_VERSION='2026-12-02 · v1.14';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';
@@ -994,6 +1009,9 @@ function vSet(){
   <h2>Підключення</h2>
   <div class="card" style="padding:16px"><div class="filters" style="margin:0"><span>Задачі зберігаються в Google Таблиці${CONN?` · <span class="sub">${esc(CONN.url.slice(0,60))}…</span>`:''}</span><div class="grow"></div><button class="btn" data-act="sync">⟳ Синхронізувати</button><button class="btn danger" data-act="disconnect">Від’єднати пристрій</button></div>
   ${queue.length?`<div class="hint">У черзі на збереження: ${queue.length}. Вони відправляться, щойно з’явиться зв’язок.</div>`:''}</div>
+  <h2>Календар</h2>
+  <div class="card" style="padding:16px"><div class="filters" style="margin:0"><span>${esc(calStatusText())}</span><div class="grow"></div><button class="btn" data-act="calcheck">Перевірити зараз</button></div>
+  <div class="hint">Читається календар marketing.honey.academy@gmail.com, лише для профілю, заданого в Apps Script («🐝 Планер → 📅 Календар: налаштувати»).</div></div>
   <h2>Імпорт і експорт</h2>
   <div class="card" style="padding:16px">
    <div class="filters"><button class="btn pri" data-gs="all">⤓ Створити Google Таблицю</button><button class="btn" data-act="csv">Вивантажити всі задачі (CSV)</button>
@@ -1437,6 +1455,7 @@ document.addEventListener('click',async e=>{
   if(d.evlog!==undefined){const [dd,ix]=d.evlog.split('~');const ev=(EV.get(dd)||[])[+ix];if(ev&&!LOG.has(evLogId(dd,ev))){await logEvent(dd,ev);toast('Записано: '+hh(ev.hours)+' год');}render();return;}
   if(d.evlogall!==undefined){const D=S.ldDay;let n=0;for(const ev of (EV.get(D)||[]))if(ev.hours>0&&!LOG.has(evLogId(D,ev))){await logEvent(D,ev);n++;}toast('Записано зустрічей: '+n);render();return;}
   if(d.logdel){await logSet({id:d.logdel,date:S.ldDay,hours:0,user:PROFILE||''});render();return;}
+  if(d.act==='calcheck'){toast('Перевіряю календар…');checkCalendar();return;}
   if(d.act==='ulAdd'){const title=($('#ulTitle').value||'').trim(),hrs=num($('#ulH').value);if(!title||!(hrs>0)){toast('Вкажіть, що робили, і скільки годин');return;}
     await logSet({id:'u'+newId(),date:S.ldDay,taskId:'',subId:'',title,dir:$('#ulDir').value,kind:$('#ulKind').value,hours:hrs,user:PROFILE||''});toast('Додано в журнал');render();return;}
   if(d.act==='ldcarry'){const D=S.ldDay,nx=iso(addDays(parse(D),1));const ids=[...new Set(dayRows(D).filter(r=>!r.done).map(r=>r.t.id))];
