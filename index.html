@@ -318,6 +318,11 @@ dialog::backdrop{background:rgba(15,17,24,.45)}
 .sbsum{font-size:calc(12px * var(--fs));color:var(--muted);padding:2px 2px 0}
 .subsec{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface2);display:flex;flex-direction:column;gap:8px}
 .subhead{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.dur{position:relative;display:block;min-width:0}.dur:has(>.sbf){display:inline-block}.dur>input:not(.sbf){width:100%}
+.dur>input{padding-right:22px!important;box-sizing:border-box}
+.dbt{position:absolute;right:2px;top:2px;bottom:2px;width:18px;display:flex;flex-direction:column;gap:1px}
+.dbt button{flex:1;min-height:0;border:0;border-radius:4px;background:var(--surface2,#f3f3f3);color:var(--muted);font:inherit;font-size:12px;line-height:1;padding:0;cursor:pointer}
+.dbt button:hover{background:var(--honey-soft);color:var(--ink)}.dur:has(>input[readonly]) .dbt{display:none}
 .srow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,130px) 84px 84px auto;gap:6px;align-items:center;padding-bottom:6px;border-bottom:1px dashed var(--line)}
 .srow input[type=date],.sbd{font:inherit;font-size:calc(12px * var(--fs));padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
 .srow>[data-subdel]{grid-row:1;grid-column:6}.sdates{grid-row:2;grid-column:2/6;display:flex;gap:12px;flex-wrap:wrap;font-size:calc(12px * var(--fs));color:var(--muted)}.sdates label{display:flex;align-items:center;gap:6px}.sdates input{width:auto!important}
@@ -431,6 +436,15 @@ const dur=n=>{n=num(n);if(!(n>0))return '0 хв';const m=Math.round(n*60),H=Math
 const dv=v=>(v===''||v==null)?'':esc(dur(v));
 const DURS=[0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,4,5,6,7,8];
 setTimeout(()=>{const l=document.getElementById('durs');if(l)l.innerHTML=DURS.map(v=>`<option value="${dur(v)}">`).join('');},0);
+
+/* крок часу 15 хв: кнопки +/− і стрілки ↑↓ біля полів часу; ручне введення лишається */
+function durStep(inp,dir){const q=0.25,v=num(inp.value);let n=dir>0?(Math.floor(v/q+1e-9)+1)*q:(Math.ceil(v/q-1e-9)-1)*q;n=Math.max(0,Math.round(n*100)/100);inp.value=n>0?dur(n):'';inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));}
+function wrapDur(root){(root.querySelectorAll?root.querySelectorAll('input[list=durs]'):[]).forEach(i=>{if(i.parentElement&&i.parentElement.classList.contains('dur'))return;const w=document.createElement('span');w.className='dur';i.parentNode.insertBefore(w,i);w.appendChild(i);w.insertAdjacentHTML('beforeend','<span class="dbt"><button type="button" tabindex="-1" data-dstep="1" aria-label="+15 хв">▲</button><button type="button" tabindex="-1" data-dstep="-1" aria-label="−15 хв">▼</button></span>');});}
+document.addEventListener('mousedown',e=>{if(e.target.closest&&e.target.closest('[data-dstep]'))e.preventDefault();});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-dstep]');if(!b)return;e.stopPropagation();const inp=b.closest('.dur').querySelector('input');if(inp&&!inp.readOnly)durStep(inp,+b.dataset.dstep);},true);
+document.addEventListener('keydown',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[list=durs]')&&!t.readOnly&&(e.key==='ArrowUp'||e.key==='ArrowDown')){e.preventDefault();durStep(t,e.key==='ArrowUp'?1:-1);}});
+new MutationObserver(m=>{m.forEach(x=>x.addedNodes.forEach(n=>{if(n.nodeType===1)wrapDur(n);}));}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener('DOMContentLoaded',()=>wrapDur(document));
 const h=n=>(Math.round(n*10)/10).toLocaleString('uk-UA',{minimumFractionDigits:1,maximumFractionDigits:1});
 const isDone=t=>t.status==='Виконано';
 const isClosed=t=>t.status==='Виконано'||t.status==='Скасовано';
@@ -482,7 +496,7 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-12-04 · v1.18';
+const APP_VERSION='2026-12-04 · v1.18.1';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';

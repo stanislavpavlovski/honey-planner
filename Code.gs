@@ -289,7 +289,7 @@ function refreshFormulas_(sh, H, onlyRow) {
 }
 
 /* ================= підзадачі ================= */
-const SUB_HEAD = ['ID підзадачі', 'ID задачі', '№ задачі', 'Підзадача', 'Виконавець', 'План, год', 'Факт, год', 'Готово', 'Порядок'];
+const SUB_HEAD = ['ID підзадачі', 'ID задачі', '№ задачі', 'Підзадача', 'Виконавець', 'План, год', 'Факт, год', 'Готово', 'Порядок', 'Термін (план)', 'Дата факту'];
 const PROC_HEAD = ['Процес', 'Напрям', 'Крок', 'Підзадача', 'Виконавець', 'План, год'];
 function auxSheet_(name, head, create) {
   const ss = SpreadsheetApp.getActive();
@@ -310,7 +310,7 @@ function cleanSubs_(arr) {
     const title = String(s && s.title || '').trim();
     if (!title) return;
     out.push({ id: String(s.id || '') || newSubId_(), title: title, owner: String(s.owner || '').trim(),
-      plan: numOrEmpty_(s.plan), fact: numOrEmpty_(s.fact), done: !!s.done });
+      plan: numOrEmpty_(s.plan), fact: numOrEmpty_(s.fact), done: !!s.done, due: toIso_(s.due), doneAt: toIso_(s.doneAt) });
   });
   return out;
 }
@@ -318,13 +318,13 @@ function cleanSubs_(arr) {
 function readSubs_() {
   const sh = subSheet_(false), m = {};
   if (!sh || sh.getLastRow() < 2) return m;
-  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().map((r, i) => ({ r: r, i: i }));
+  const rows = sh.getRange(2, 1, sh.getLastRow() - 1, Math.min(11, sh.getMaxColumns())).getValues().map((r, i) => ({ r: r, i: i }));
   rows.sort((a, b) => (parseFloat(a.r[8]) || 0) - (parseFloat(b.r[8]) || 0) || a.i - b.i);
   rows.forEach(o => {
     const r = o.r, tid = String(r[1] || '').trim(), title = String(r[3] || '').trim();
     if (!tid || !title) return;
     (m[tid] = m[tid] || []).push({ id: String(r[0] || ''), title: title, owner: String(r[4] || '').trim(),
-      plan: numOrEmpty_(r[5]), fact: numOrEmpty_(r[6]), done: String(r[7] || '').trim().toLowerCase() === 'так' });
+      plan: numOrEmpty_(r[5]), fact: numOrEmpty_(r[6]), done: String(r[7] || '').trim().toLowerCase() === 'так', due: toIso_(r[9]), doneAt: toIso_(r[10]) });
   });
   return m;
 }
@@ -334,15 +334,17 @@ function replaceSubs_(taskId, n, subs) {
   if (!sh && !subs.length) return;
   sh = sh || subSheet_(true);
   const last = sh.getLastRow();
-  let rows = last > 1 ? sh.getRange(2, 1, last - 1, 9).getValues() : [];
+  if (sh.getLastColumn() < 11) sh.getRange(1, 10, 1, 2).setValues([[SUB_HEAD[9], SUB_HEAD[10]]]).setFontWeight('bold').setBackground('#FDF1D4');
+  if (sh.getMaxColumns() < 11) sh.insertColumnsAfter(sh.getMaxColumns(), 11 - sh.getMaxColumns());
+  let rows = last > 1 ? sh.getRange(2, 1, last - 1, 11).getValues() : [];
   const before = rows.length;
   rows = rows.filter(r => String(r[1]) !== String(taskId));
   if (!subs.length && rows.length === before) return;
-  subs.forEach((s, i) => rows.push([s.id, taskId, n === undefined ? '' : n, s.title, s.owner, s.plan, s.fact, s.done ? 'так' : '', i + 1]));
-  if (last > 1) sh.getRange(2, 1, last - 1, 9).clearContent();
+  subs.forEach((s, i) => rows.push([s.id, taskId, n === undefined ? '' : n, s.title, s.owner, s.plan, s.fact, s.done ? 'так' : '', i + 1, fromIso_(s.due), fromIso_(s.doneAt)]));
+  if (last > 1) sh.getRange(2, 1, last - 1, 11).clearContent();
   if (rows.length) {
     if (sh.getMaxRows() < rows.length + 1) sh.insertRowsAfter(sh.getMaxRows(), rows.length + 1 - sh.getMaxRows());
-    sh.getRange(2, 1, rows.length, 9).setValues(rows);
+    sh.getRange(2, 1, rows.length, 11).setValues(rows);
   }
 }
 
@@ -441,21 +443,26 @@ function events_(q) {
   const P = PropertiesService.getScriptProperties(), prof = P.getProperty('CAL_PROFILE') || '';
   if (!prof) return { ok: true, status: 'off', reason: 'not_configured', events: [] };
   if (!q.user || String(q.user) !== prof) return { ok: true, status: 'off', reason: 'other_profile', profile: prof, events: [] };
-  const a = fromIso_(q.from), b = fromIso_(q.to);
-  if (!a || !b || b.getTime() < a.getTime() || (b.getTime() - a.getTime()) > 62 * 86400000) return { ok: false, error: 'bad_range', message: 'Некоректний діапазон дат' };
+  const okD = x => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ''));
+  if (!okD(q.from) || !okD(q.to) || q.to < q.from || (Date.parse(q.to) - Date.parse(q.from)) > 62 * 86400000) return { ok: false, error: 'bad_range', message: 'Некоректний діапазон дат' };
   let cal = null;
   try { cal = CalendarApp.getCalendarById(P.getProperty('CAL_ID') || CAL_ID_DEFAULT); } catch (e) { return { ok: false, error: 'calendar_denied', message: 'Немає доступу до календаря: запустіть «📅 Календар: налаштувати» і підтвердьте дозволи' }; }
   if (!cal) return { ok: false, error: 'calendar_not_found', message: 'Календар недоступний акаунту, від імені якого працює скрипт' };
+  // Час подій — за поясом САМОГО календаря (не таблиці): у таблиці пояс може бути іншим.
+  let ctz = ''; try { ctz = cal.getTimeZone(); } catch (e) {}
+  ctz = ctz || tz_();
+  const nextDay = d => new Date(Date.parse(d) + 86400000).toISOString().slice(0, 10);
+  const a = Utilities.parseDate(q.from, ctz, 'yyyy-MM-dd'), b = Utilities.parseDate(nextDay(q.to), ctz, 'yyyy-MM-dd');
   const out = [];
-  cal.getEvents(a, new Date(b.getTime() + 86400000)).forEach(ev => {
+  cal.getEvents(a, b).forEach(ev => {
     let st = null; try { st = ev.getMyStatus(); } catch (e) {}
     if (st === CalendarApp.GuestStatus.NO) return;                       // відмовлені зустрічі не показуємо
     const allDay = ev.isAllDayEvent(), s = ev.getStartTime(), e = ev.getEndTime();
-    const date = Utilities.formatDate(s, tz_(), 'yyyy-MM-dd');
+    const date = Utilities.formatDate(s, ctz, 'yyyy-MM-dd');
     if (date < q.from || date > q.to) return;
     const priv = ev.getVisibility() === CalendarApp.Visibility.PRIVATE;
     out.push({ id: String(ev.getId()), title: priv ? 'Зайнято' : String(ev.getTitle() || '(без назви)'), date: date,
-      start: allDay ? '' : Utilities.formatDate(s, tz_(), 'HH:mm'), end: allDay ? '' : Utilities.formatDate(e, tz_(), 'HH:mm'),
+      start: allDay ? '' : Utilities.formatDate(s, ctz, 'HH:mm'), end: allDay ? '' : Utilities.formatDate(e, ctz, 'HH:mm'),
       allDay: !!allDay, hours: allDay ? 0 : Math.min(12, Math.round((e.getTime() - s.getTime()) / 3600000 * 4) / 4) });
   });
   out.sort((x, y) => (x.date + x.start).localeCompare(y.date + y.start));
