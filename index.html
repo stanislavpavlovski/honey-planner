@@ -308,17 +308,20 @@ dialog::backdrop{background:rgba(15,17,24,.45)}
 .scopebar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
 .subchip{cursor:pointer;font:inherit;color:var(--ink);font-weight:700}.subchip:hover{border-color:var(--muted)}.subchip.all{background:var(--ok-soft);color:var(--ok);border-color:transparent}.subchip.on{border-color:var(--honey)}
 .subs{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px;cursor:default;display:flex;flex-direction:column;gap:2px}
-.sbr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 8px;align-items:center;padding:4px 2px;font-size:calc(13px * var(--fs))}
+.sbr{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto;gap:6px 8px;align-items:center;padding:4px 2px;font-size:calc(13px * var(--fs))}
 .sbr.dn .sbt{text-decoration:line-through;color:var(--muted)}
 .sbchk{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--line);background:var(--surface);cursor:pointer;color:transparent;font-weight:800;line-height:1;padding:0}
 .sbchk.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .sbt{min-width:0;overflow-wrap:anywhere;color:var(--ink)}
 .sbh{color:var(--muted);white-space:nowrap;font-size:calc(12px * var(--fs))}
-.sbf{width:74px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:calc(12.5px * var(--fs))}
+.sbf{width:92px;padding:3px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:calc(12.5px * var(--fs))}
 .sbsum{font-size:calc(12px * var(--fs));color:var(--muted);padding:2px 2px 0}
 .subsec{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface2);display:flex;flex-direction:column;gap:8px}
 .subhead{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
-.srow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,130px) 74px 74px auto;gap:6px;align-items:center}
+.srow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,130px) 84px 84px auto;gap:6px;align-items:center;padding-bottom:6px;border-bottom:1px dashed var(--line)}
+.srow input[type=date],.sbd{font:inherit;font-size:calc(12px * var(--fs));padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.srow>[data-subdel]{grid-row:1;grid-column:6}.sdates{grid-row:2;grid-column:2/6;display:flex;gap:12px;flex-wrap:wrap;font-size:calc(12px * var(--fs));color:var(--muted)}.sdates label{display:flex;align-items:center;gap:6px}.sdates input{width:auto!important}
+.sbd{width:122px}.sdue.inh,.sbd.inh{color:var(--muted)}.sbd.late{color:var(--bad,#c0392b);border-color:var(--bad,#c0392b)}
 .srow input[type=text],.srow input[type=number],.srow select{min-width:0;width:100%}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,140px) 70px auto;gap:6px;align-items:center}
 .prow input,.prow select{min-width:0;width:100%}
@@ -332,7 +335,7 @@ dialog::backdrop{background:rgba(15,17,24,.45)}
 .ldrow:last-child{border-bottom:0}.ldrow.dn .ldt>b{text-decoration:line-through;color:var(--muted)}
 .ldt{min-width:0}.ldt>b{overflow-wrap:anywhere}.ldt .sub{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:2px}
 .ldb{display:flex;gap:5px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.ldb .sbf{width:68px}.ldb .has{background:var(--honey-soft);border-color:var(--honey)}
+.ldb .sbf{width:92px}.ldb .has{background:var(--honey-soft);border-color:var(--honey)}
 .ulform{display:grid;grid-template-columns:minmax(0,2fr) 90px minmax(0,1fr) minmax(0,1fr) auto;gap:8px;padding:12px}
 .ulform>*{min-width:0;width:100%}
 @media (max-width:820px){.ldrow{grid-template-columns:auto minmax(0,1fr)}.ldb{grid-column:1 / -1;justify-content:flex-start}.ulform{grid-template-columns:1fr 1fr}.ulform input[type=text]{grid-column:1 / -1}}
@@ -397,7 +400,7 @@ const evLogId=(D,e)=>'c'+D+'|'+e.id+'|'+(e.start||'');
 const evTime=e=>e.allDay?'увесь день':esc(e.start)+'–'+esc(e.end);
 function evList(D){
   const a=CALSTATE==='off'?[]:(EV.get(D)||[]);if(!a.length)return '';
-  return `<h2>Зустрічі в календарі</h2><div class="list">${a.map(x=>`<div class="task" style="cursor:default"><div class="body"><div class="t">📅 ${esc(x.title)}</div><div class="meta"><span>${evTime(x)}</span>${x.hours?`<span>${hh(x.hours)} год</span>`:''}</div></div></div>`).join('')}</div>`;
+  return `<h2>Зустрічі в календарі</h2><div class="list">${a.map(x=>`<div class="task" style="cursor:default"><div class="body"><div class="t">📅 ${esc(x.title)}</div><div class="meta"><span>${evTime(x)}</span>${x.hours?`<span>${dur(x.hours)}</span>`:''}</div></div></div>`).join('')}</div>`;
 }
 async function logEvent(D,e){await logSet({id:evLogId(D,e),date:D,taskId:'',subId:'',title:e.title,dir:'',kind:'Зустріч',hours:e.hours,user:PROFILE||''});}
 const LOG_KINDS=['Зустріч','Термінове','Рутина','Навчання','Інше'];
@@ -418,15 +421,26 @@ const fmtS=d=>pad(d.getDate())+'.'+pad(d.getMonth()+1);
 const MONTHS=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 const MON_S=['Січ','Лют','Бер','Кві','Тра','Чер','Лип','Сер','Вер','Жов','Лис','Гру'];
 const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
-const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:0;};
+const pdur=v=>{v=String(v).trim().toLowerCase().replace(',','.');let m;
+  if((m=v.match(/^(\d+(?:\.\d+)?)\s*:\s*(\d{1,2})$/)))return +m[1]+(+m[2])/60;
+  m=v.match(/^(?:(\d+(?:\.\d+)?)\s*(?:год\w*|г|h|hr|hrs|hour\w*))?\s*(?:(\d+(?:\.\d+)?)\s*(?:хв\w*|х|м|m|min\w*))?$/);
+  if(m&&(m[1]||m[2]))return (+(m[1]||0))+(+(m[2]||0))/60;
+  const n=parseFloat(v);return isFinite(n)?n:0;};
+const num=v=>{if(typeof v==='number')return isFinite(v)?v:0;const s=String(v==null?'':v);return /[^\d.,\s-]/.test(s)?pdur(s):(parseFloat(s.replace(',','.'))||0);};
+const dur=n=>{n=num(n);if(!(n>0))return '0 хв';const m=Math.round(n*60),H=Math.floor(m/60),M=m%60;return (H?H+' год':'')+(H&&M?' ':'')+(M?M+' хв':'');};
+const dv=v=>(v===''||v==null)?'':esc(dur(v));
+const DURS=[0.25,0.5,0.75,1,1.25,1.5,1.75,2,2.5,3,4,5,6,7,8];
+setTimeout(()=>{const l=document.getElementById('durs');if(l)l.innerHTML=DURS.map(v=>`<option value="${dur(v)}">`).join('');},0);
 const h=n=>(Math.round(n*10)/10).toLocaleString('uk-UA',{minimumFractionDigits:1,maximumFractionDigits:1});
 const isDone=t=>t.status==='Виконано';
 const isClosed=t=>t.status==='Виконано'||t.status==='Скасовано';
+let FDUE='';
+const subDue=(t,x)=>(x&&x.due)||(t&&t.due)||'';
 const subsOf=t=>Array.isArray(t&&t.subs)?t.subs:[];
 const subStat=t=>{const a=subsOf(t);return {n:a.length,done:a.filter(x=>x.done).length};};
 const ownsT=(t,name)=>(t.owner||'')===name||subsOf(t).some(x=>(x.owner||'')===name);
 const sumSubs=(a,k)=>{const v=(a||[]).reduce((m,x)=>m+num(x[k]),0);return v>0?Math.round(v*100)/100:'';};
-const cleanSubsC=a=>(a||[]).map(x=>({id:'',title:x.title,owner:x.owner||'',plan:x.plan===undefined?'':x.plan,fact:'',done:false}));
+const cleanSubsC=a=>(a||[]).map(x=>({id:'',title:x.title,owner:x.owner||'',plan:x.plan===undefined?'':x.plan,fact:'',done:false,due:'',doneAt:''}));
 function ownerUnits(list){const m=new Map();
   const add=(o,t,p,f)=>{if(!m.has(o))m.set(o,{tasks:[],plan:0,fact:0});const e=m.get(o);if(!e.tasks.includes(t))e.tasks.push(t);e.plan+=p;e.fact+=f;};
   list.forEach(t=>{const a=subsOf(t);if(!a.length){add(t.owner||'',t,num(t.plan),num(t.fact));return;}a.forEach(x=>add(x.owner||t.owner||'',t,num(x.plan),num(x.fact)));});
@@ -468,7 +482,7 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-12-03 · v1.16';
+const APP_VERSION='2026-12-04 · v1.18';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';
@@ -609,7 +623,7 @@ function taskRow(t,opt){
   ${stChip(t.status)}
   ${subChip(t)}
   <span class="due">${t.start?fmt(t.start):'без дати'}${t.due?' → '+fmt(t.due):''}${over?' · прострочено':''}</span>
-  ${num(t.plan)||num(t.fact)?`<span>${h(num(t.plan))}${num(t.fact)?' / '+h(num(t.fact)):''} год</span>`:''}
+  ${num(t.plan)||num(t.fact)?`<span>${dur(num(t.plan))}${num(t.fact)?' / '+dur(num(t.fact)):''}</span>`:''}
   ${t.comment?`<span title="${esc(t.comment)}">💬</span>`:''}
   </div>${flagRow(t)}${subPanel(t)}</div>${flagBtn(t)}</div>`;
 }
@@ -617,8 +631,8 @@ const subChip=t=>{const a=subStat(t);if(!a.n)return '';const on=S.subOpen.has(t.
 function subPanel(t){
   if(!subsOf(t).length||!S.subOpen.has(t.id))return '';
   const a=subsOf(t);
-  return `<div class="subs">${a.map((x,i)=>`<div class="sbr ${x.done?'dn':''}"><button type="button" class="sbchk ${x.done?'on':''}" data-subdone="${t.id}:${i}" aria-label="${x.done?'Зняти відмітку':'Підзадача виконана'}">✓</button><span class="sbt">${esc(x.title)}${x.owner&&x.owner!==t.owner?` <span class="who">${ava(x.owner)}${esc(x.owner)}</span>`:''}</span><span class="sbh">${x.plan===''||x.plan==null?'—':h(num(x.plan))} год</span><input class="sbf" type="number" step="0.5" min="0" inputmode="decimal" data-subfact="${t.id}:${i}" value="${esc(x.fact===''||x.fact==null?'':x.fact)}" placeholder="факт" aria-label="Факт, год"></div>`).join('')}
-  <div class="sbsum">Разом: план ${h(num(sumSubs(a,'plan')))} · факт ${h(num(sumSubs(a,'fact')))} год · готово ${subStat(t).done}/${a.length}</div></div>`;
+  return `<div class="subs">${a.map((x,i)=>`<div class="sbr ${x.done?'dn':''}"><button type="button" class="sbchk ${x.done?'on':''}" data-subdone="${t.id}:${i}" aria-label="${x.done?'Зняти відмітку':'Підзадача виконана'}">✓</button><span class="sbt">${esc(x.title)}${x.owner&&x.owner!==t.owner?` <span class="who">${ava(x.owner)}${esc(x.owner)}</span>`:''}</span><span class="sbh">${x.plan===''||x.plan==null?'—':dur(num(x.plan))}</span><input class="sbd ${x.due?'':'inh'} ${!x.done&&subDue(t,x)&&subDue(t,x)<today()?'late':''}" type="date" data-subdue="${t.id}:${i}" value="${esc(subDue(t,x))}" title="${x.done&&x.doneAt?'Виконано '+esc(x.doneAt)+' · ':''}Плановий термін${x.due?'':' (як у задачі)'}" aria-label="Плановий термін"><input class="sbf" type="text" list="durs" inputmode="decimal" autocomplete="off" data-subfact="${t.id}:${i}" value="${dv(x.fact)}" placeholder="факт" aria-label="Факт"></div>`).join('')}
+  <div class="sbsum">Разом: план ${dur(num(sumSubs(a,'plan')))} · факт ${dur(num(sumSubs(a,'fact')))} · готово ${subStat(t).done}/${a.length}</div></div>`;
 }
 const emptyBox=(title,txt)=>`<div class="empty"><b>${title}</b>${txt||''}</div>`;
 
@@ -743,8 +757,8 @@ function kCard(t){
    <label>Напрям<select data-inline="${t.id}" data-field="dir">${opts(LISTS.dirs,t.dir||'','—')}</select></label>
    <label>Взяти в роботу<input type="date" data-inline="${t.id}" data-field="start" value="${esc(t.start||'')}"></label>
    <label>Строк<input type="date" data-inline="${t.id}" data-field="due" value="${esc(t.due||'')}"></label>
-   <label>План, год<input type="number" step="0.5" min="0" data-inline="${t.id}" data-field="plan" value="${esc(t.plan==null?'':t.plan)}"${subsOf(t).length?' readonly title="Сума по підзадачах"':''}></label>
-   <label>Факт, год<input type="number" step="0.5" min="0" data-inline="${t.id}" data-field="fact" value="${esc(t.fact==null?'':t.fact)}"${subsOf(t).length?' readonly title="Сума по підзадачах"':''}></label>
+   <label>План<input type="text" list="durs" inputmode="decimal" autocomplete="off" data-inline="${t.id}" data-field="plan" value="${dv(t.plan)}"${subsOf(t).length?' readonly title="Сума по підзадачах"':''}></label>
+   <label>Факт<input type="text" list="durs" inputmode="decimal" autocomplete="off" data-inline="${t.id}" data-field="fact" value="${dv(t.fact)}"${subsOf(t).length?' readonly title="Сума по підзадачах"':''}></label>
    <div class="row"><button class="btn" data-kbshift="${t.id}:1" title="Перенести старт і строк на 1 день">+1 день</button><button class="btn" data-kbshift="${t.id}:7" title="Перенести старт і строк на тиждень">+1 тиждень</button><button class="btn ghost" data-edit="${t.id}">Уся картка</button></div>
   </div>`:'';
   return `<div class="kc ${over?'over':''} ${done?'isdone':''} ${open?'open':''}${flagAttr(t)}" data-edit="${t.id}" draggable="${open?'false':'true'}" data-drag="${t.id}">
@@ -757,7 +771,7 @@ function kCard(t){
   ${stChip(t.status)}
   ${subChip(t)}
   <span class="due">${deadline(t)?(t.due?'до '+fmt(t.due):fmt(t.start)):'без дати'}</span>
-  ${num(t.plan)?`<span>${h(num(t.plan))} год</span>`:''}
+  ${num(t.plan)?`<span>${dur(num(t.plan))}</span>`:''}
   </div>${flagRow(t)}${subPanel(t)}${ed}</div></div>`;
 }
 function vKanban(){
@@ -897,7 +911,7 @@ function gantt(a){
     if(col)return;
     g.forEach(t=>{const subs=subsOf(t),open=S.gOpen.has(t.id),sc=subStat(t);
       body+=`<tr class="${isClosed(t)?'dn':''} ${isOver(t)?'ovr':''}"><td class="name" data-edit="${t.id}" title="${esc(t.title)}">${subs.length?`<button type="button" class="gtog" data-gsub="${t.id}" aria-expanded="${open}" aria-label="Підзадачі">${open?'−':'+'}</button>`:'<span class="gtog sp"></span>'}${esc(t.title)}${subs.length?` <span class="sub">☑${sc.done}/${sc.n}</span>`:''}</td><td class="gx">${ownerCell(t)}</td><td class="n">${t.plan===''||t.plan==null?'':h(num(t.plan))}</td><td class="n ${num(t.fact)>num(t.plan)&&num(t.plan)>0?'ov':''}">${t.fact===''||t.fact==null?'':h(num(t.fact))}</td>${bars(t)}</tr>`;
-      if(open)subs.forEach(x=>{body+=`<tr class="sub ${x.done?'dn':''}"><td class="name" data-edit="${t.id}" title="${esc(x.title)}"><span class="gind">↳</span> ${x.done?'✓ ':''}${esc(x.title)}</td><td class="gx">${esc(x.owner||t.owner||'—')}</td><td class="n">${x.plan===''||x.plan==null?'':h(num(x.plan))}</td><td class="n">${x.fact===''||x.fact==null?'':h(num(x.fact))}</td>${bars(t)}</tr>`;});
+      if(open)subs.forEach(x=>{body+=`<tr class="sub ${x.done?'dn':''}"><td class="name" data-edit="${t.id}" title="${esc(x.title)}"><span class="gind">↳</span> ${x.done?'✓ ':''}${esc(x.title)}</td><td class="gx">${esc(x.owner||t.owner||'—')}</td><td class="n">${x.plan===''||x.plan==null?'':h(num(x.plan))}</td><td class="n">${x.fact===''||x.fact==null?'':h(num(x.fact))}</td>${bars(Object.assign({},t,{due:subDue(t,x),doneAt:''}))}</tr>`;});
     });
   });
   const act=cols.map(c=>l.filter(t=>t.start<=c.e&&endOf(t)>=c.k).length);
@@ -1147,19 +1161,20 @@ function render(){
 /* ---------- task dialog ---------- */
 const newSid=()=>'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function subRow(x){x=x||{};const ow=x.owner||'';
-  return `<div class="srow" data-sid="${esc(x.id||newSid())}"><input type="checkbox" class="sdone" ${x.done?'checked':''} aria-label="Готово"><input type="text" class="stitle" value="${esc(x.title||'')}" placeholder="Підзадача" autocomplete="off"><select class="sowner" aria-label="Виконавець підзадачі">${opts(LISTS.owner.includes(ow)||!ow?LISTS.owner:[ow].concat(LISTS.owner),ow,'як у задачі')}</select><input type="number" class="splan" step="0.5" min="0" inputmode="decimal" value="${esc(x.plan===''||x.plan==null?'':x.plan)}" placeholder="план"><input type="number" class="sfact" step="0.5" min="0" inputmode="decimal" value="${esc(x.fact===''||x.fact==null?'':x.fact)}" placeholder="факт"><button type="button" class="btn ghost sm" data-subdel="1" aria-label="Видалити підзадачу">✕</button></div>`;}
-function readSubRows(){return [...document.querySelectorAll('#subrows .srow')].map(r=>({id:r.dataset.sid||'',title:r.querySelector('.stitle').value.trim(),owner:r.querySelector('.sowner').value,plan:r.querySelector('.splan').value===''?'':num(r.querySelector('.splan').value),fact:r.querySelector('.sfact').value===''?'':num(r.querySelector('.sfact').value),done:r.querySelector('.sdone').checked})).filter(x=>x.title);}
+  return `<div class="srow" data-sid="${esc(x.id||newSid())}"><input type="checkbox" class="sdone" ${x.done?'checked':''} aria-label="Готово"><input type="text" class="stitle" value="${esc(x.title||'')}" placeholder="Підзадача" autocomplete="off"><select class="sowner" aria-label="Виконавець підзадачі">${opts(LISTS.owner.includes(ow)||!ow?LISTS.owner:[ow].concat(LISTS.owner),ow,'як у задачі')}</select><input type="text" class="splan" list="durs" inputmode="decimal" autocomplete="off" value="${dv(x.plan)}" placeholder="план"><input type="text" class="sfact" list="durs" inputmode="decimal" autocomplete="off" value="${dv(x.fact)}" placeholder="факт"><div class="sdates"><label>Термін <input type="date" class="sdue ${x.due?'':'inh'}" value="${esc(x.due||FDUE)}" title="Плановий термін підзадачі (за замовчуванням — строк задачі)"></label><label>Факт <input type="date" class="sdat" value="${esc(x.doneAt||'')}" title="Фактична дата виконання"></label></div><button type="button" class="btn ghost sm" data-subdel="1" aria-label="Видалити підзадачу">✕</button></div>`;}
+function readSubRows(){return [...document.querySelectorAll('#subrows .srow')].map(r=>({id:r.dataset.sid||'',title:r.querySelector('.stitle').value.trim(),owner:r.querySelector('.sowner').value,plan:r.querySelector('.splan').value===''?'':num(r.querySelector('.splan').value),fact:r.querySelector('.sfact').value===''?'':num(r.querySelector('.sfact').value),done:r.querySelector('.sdone').checked,due:(r.querySelector('.sdue').classList.contains('inh')||r.querySelector('.sdue').value===FDUE)?'':r.querySelector('.sdue').value,doneAt:r.querySelector('.sdone').checked?r.querySelector('.sdat').value:''})).filter(x=>x.title);}
 function syncSubs(){
   const fm=$('#tf');if(!fm)return;const f=fm.elements;const a=readSubRows();const has=document.querySelectorAll('#subrows .srow').length>0;
   [f.plan,f.fact].forEach(el=>{el.readOnly=has;el.title=has?'Рахується як сума по підзадачах':'';});
   if(has){f.plan.value=sumSubs(a,'plan');f.fact.value=sumSubs(a,'fact');}
-  $('#subsum').textContent=a.length?`Σ план ${h(num(sumSubs(a,'plan')))} · факт ${h(num(sumSubs(a,'fact')))} год · готово ${a.filter(x=>x.done).length}/${a.length}`:'годин задачі — вручну, або розбийте на підзадачі';
+  $('#subsum').textContent=a.length?`Σ план ${dur(num(sumSubs(a,'plan')))} · факт ${dur(num(sumSubs(a,'fact')))} · готово ${a.filter(x=>x.done).length}/${a.length}`:'годин задачі — вручну, або розбийте на підзадачі';
 }
 function addSubRow(x,focus){const box=$('#subrows');if(!box)return;box.insertAdjacentHTML('beforeend',subRow(x));syncSubs();if(focus){const r=box.lastElementChild.querySelector('.stitle');if(r)r.focus();}}
 function setSubRows(arr){const box=$('#subrows');box.innerHTML=arr.map(x=>subRow(x)).join('');syncSubs();}
 function openTask(id,preset){
   const t=id?Object.assign({},tasks.get(id)):Object.assign({n:nextN(),start:today(),status:'Зробити',period:'Разова',type:'Опер',owner:PROFILE||'',author:PROFILE||'',ownerUser:PROFILE||'',vis:'Спільна',created:today()},preset||{});
   if(id&&t&&!t.author)t.author=t.ownerUser||'';
+  FDUE=(t&&t.due)||'';
   if(!t)return;editing=id||null;
   const wk=t.start?isoWeek(parse(t.start)):'—';
   const sel=(name,arr,label,cls)=>`<label class="field ${cls}">${label}<select name="${name}">${opts(arr.includes(t[name])||!t[name]?arr:[t[name]].concat(arr),t[name]||'','—')}</select></label>`;
@@ -1174,8 +1189,8 @@ function openTask(id,preset){
    <div class="s6" id="ownAdd" style="display:none;gap:8px;align-items:center"><input type="text" id="ownNew" placeholder="Нове ім’я, напр. Коваленко О." autocomplete="off" style="flex:1;min-width:0"><button type="button" class="btn pri sm" data-ownok="1">Додати виконавця</button></div>
    ${sel('author',LISTS.owner,'Хто доручив','s2')}${sel('type',LISTS.type,'Тип','s2')}${sel('period',LISTS.period,'Періодичність','s2')}
    <label class="field s2">№<input type="number" name="n" value="${esc(t.n||'')}"></label>
-   <label class="field s2">План, год<input type="number" step="0.5" min="0" name="plan" value="${esc(t.plan||'')}"></label>
-   <label class="field s2">Факт, год<input type="number" step="0.5" min="0" name="fact" value="${esc(t.fact||'')}"></label>
+   <label class="field s2">План<input type="text" list="durs" inputmode="decimal" autocomplete="off" name="plan" value="${dv(t.plan)}"></label>
+   <label class="field s2">Факт<input type="text" list="durs" inputmode="decimal" autocomplete="off" name="fact" value="${dv(t.fact)}"></label>
    <div class="s6 subsec" id="subsec"><div class="subhead"><b>Підзадачі</b><span class="sub" id="subsum"></span><div class="grow"></div>
     <select id="procPick" aria-label="Процес"><option value="">Процес…</option>${PROCS.map((q,i)=>`<option value="${i}">${esc(q.name)}</option>`).join('')}</select><button type="button" class="btn sm" data-procapply="1" title="Підставити кроки процесу як підзадачі">Підставити</button><button type="button" class="btn sm" data-procsave="1" title="Зберегти підзадачі цієї задачі як шаблон процесу">Зберегти як процес</button></div>
     <div id="procBox" style="display:none;gap:8px;flex-wrap:wrap;align-items:center"><input type="text" id="procName" placeholder="Назва процесу, напр. Запуск email-розсилки" style="flex:1;min-width:180px"><select id="procBasis" aria-label="Години в шаблон"><option value="plan">Години — з плану</option><option value="fact">Години — з факту</option></select><button type="button" class="btn pri sm" data-procsaveok="1">Зберегти процес</button></div>
@@ -1260,7 +1275,7 @@ function vDay(){
   const row=r=>{const key=r.t.id+'|'+r.sid;const title=esc(r.t.title)+(r.sub?' › '+esc(r.sub.title):'');
     return `<div class="ldrow ${r.done?'dn':''}"><button type="button" class="sbchk ${r.done?'on':''}" data-logdone="${key}" aria-label="${r.done?'Зняти відмітку':'Готово'}">✓</button>
     <div class="ldt"><b>${title}</b><div class="sub">${r.t.dir?`<span class="chip"><i class="dot" style="background:${dirColor(r.t.dir)}"></i>${esc(r.t.dir)}</span>`:''}<span>план ${r.plan?hh(r.plan):'—'} год</span>${r.t.due?`<span>до ${fmt(r.t.due)}</span>`:''}</div></div>
-    <div class="ldb">${[0.5,1,2].map(v=>`<button type="button" class="btn sm" data-logadd="${key}~${v}">+${v}</button>`).join('')}<input class="sbf ${r.hrs?'has':''}" type="number" step="0.25" min="0" inputmode="decimal" data-logval="${key}" value="${r.hrs||''}" placeholder="год" aria-label="Годин сьогодні"></div></div>`;};
+    <div class="ldb">${[0.25,0.5,1,2].map(v=>`<button type="button" class="btn sm" data-logadd="${key}~${v}">+${dur(v)}</button>`).join('')}<input class="sbf ${r.hrs?'has':''}" type="text" list="durs" inputmode="decimal" autocomplete="off" data-logval="${key}" value="${r.hrs?dur(r.hrs):''}" placeholder="год" aria-label="Годин сьогодні"></div></div>`;};
   const un=T.unpl.map(e=>`<div class="ldrow"><span></span><div class="ldt"><b>${esc(e.title)}</b><div class="sub">${e.kind?`<span class="chip">${esc(e.kind)}</span>`:''}${e.dir?`<span class="chip"><i class="dot" style="background:${dirColor(e.dir)}"></i>${esc(e.dir)}</span>`:''}</div></div><div class="ldb"><b>${hh(e.hours)} год</b><button type="button" class="btn ghost sm" data-logdel="${esc(e.id)}" aria-label="Видалити запис">✕</button></div></div>`).join('');
   const open=T.rows.filter(r=>!r.done).length;
   return `<div class="head"><h1>Підсумок дня</h1><div class="nav3"><button class="btn sm" data-ldshift="-1" aria-label="Попередній день">‹</button><input type="date" id="ldPick" value="${D}"><button class="btn sm" data-ldshift="1" aria-label="Наступний день">›</button>${D!==today()?'<button class="btn sm ghost" data-ldshift="0">Сьогодні</button>':''}</div><div class="grow"></div><span class="sub">🔒 тільки для вас</span></div>
@@ -1273,19 +1288,19 @@ function vDay(){
    ${mh?`<div class="stat"><b>${hh(mh)}</b><span>зустрічі, год</span></div><div class="stat ${free<0?'warn':''}"><b>${hh(free)}</b><span>вільно після зустрічей і плану</span></div>`:''}
   </div>
   ${evs.length?`<h2>Зустрічі в календарі <span class="sub">— підтвердіть ті, що відбулися</span></h2><div class="list">${evs.map((e,i)=>{const lid=evLogId(D,e),on=LOG.has(lid);
-    return `<div class="ldrow"><span>📅</span><div class="ldt"><b>${esc(e.title)}</b><div class="sub"><span>${evTime(e)}</span>${e.hours?`<span>${hh(e.hours)} год</span>`:''}</div></div>
+    return `<div class="ldrow"><span>📅</span><div class="ldt"><b>${esc(e.title)}</b><div class="sub"><span>${evTime(e)}</span>${e.hours?`<span>${dur(e.hours)}</span>`:''}</div></div>
     <div class="ldb">${on?`<span class="chip subchip all">✓ записано</span><button type="button" class="btn ghost sm" data-logdel="${esc(lid)}" aria-label="Прибрати із журналу">✕</button>`:e.hours>0?`<button type="button" class="btn sm pri" data-evlog="${D}~${i}">Записати ${hh(e.hours)} год</button>`:''}</div></div>`;}).join('')}</div>${unlogged.length>1?`<div class="filters" style="margin-top:8px"><button class="btn" data-evlogall="1">Записати всі (${unlogged.length}): ${hh(unlogged.reduce((a,e)=>a+e.hours,0))} год</button></div>`:''}`:(CALSTATE==='err'?'<div class="hint">Календар не вдалося завантажити — перевірте налаштування календаря в Apps Script (меню «📅 Календар: налаштувати»).</div>':'')}
   <h2>Задачі на цей день</h2>
   <div class="list">${T.rows.length?T.rows.map(row).join(''):emptyBox('На цей день задач немає','Додайте час нижче як «Поза планом».')}</div>
   <h2>Поза планом</h2>
-  <div class="card">${un}<div class="ulform"><input type="text" id="ulTitle" placeholder="Що робили, напр. термінова правка банера" autocomplete="off"><input type="number" id="ulH" step="0.25" min="0" inputmode="decimal" placeholder="год"><select id="ulKind" aria-label="Тип">${opts(LOG_KINDS,'Термінове')}</select><select id="ulDir" aria-label="Напрям">${opts(LISTS.dirs,'','Напрям')}</select><button class="btn pri" data-act="ulAdd">Додати</button></div></div>
+  <div class="card">${un}<div class="ulform"><input type="text" id="ulTitle" placeholder="Що робили, напр. термінова правка банера" autocomplete="off"><input type="text" id="ulH" list="durs" inputmode="decimal" autocomplete="off" placeholder="год"><select id="ulKind" aria-label="Тип">${opts(LOG_KINDS,'Термінове')}</select><select id="ulDir" aria-label="Напрям">${opts(LISTS.dirs,'','Напрям')}</select><button class="btn pri" data-act="ulAdd">Додати</button></div></div>
   <div class="filters" style="margin-top:14px"><button class="btn" data-act="ldcopy">Скопіювати підсумок</button>${open?`<button class="btn" data-act="ldcarry">Перенести невиконані (${open}) на ${fmt(iso(addDays(parse(D),1)))}</button>`:''}</div>
   <div class="hint">Кнопки «+0.5 / +1 / +2» додають час за цей день; точне значення вписується в поле. Факт задачі (або підзадачі) оновлюється автоматично.</div>`;
 }
 function dayText(D){
-  const T=dayTotals(D);const L=['Підсумок дня '+fmt(D)+(PROFILE?' · '+PROFILE:''),'План: '+hh(T.plan)+' год · Факт: '+hh(T.factPl+T.factUn)+' год (поза планом '+hh(T.factUn)+') · Норма: '+hh(T.norm)+' год',''];
-  const done=T.rows.filter(r=>r.hrs>0);if(done.length){L.push('Зроблено:');done.forEach(r=>L.push('• '+r.t.title+(r.sub?' › '+r.sub.title:'')+' — '+hh(r.hrs)+' год'+(r.done?' ✓':'')));L.push('');}
-  if(T.unpl.length){L.push('Поза планом:');T.unpl.forEach(e=>L.push('• '+e.title+(e.kind?' ('+e.kind+')':'')+' — '+hh(e.hours)+' год'));L.push('');}
+  const T=dayTotals(D);const L=['Підсумок дня '+fmt(D)+(PROFILE?' · '+PROFILE:''),'План: '+dur(T.plan)+' · Факт: '+dur(T.factPl+T.factUn)+' (поза планом '+dur(T.factUn)+') · Норма: '+dur(T.norm),''];
+  const done=T.rows.filter(r=>r.hrs>0);if(done.length){L.push('Зроблено:');done.forEach(r=>L.push('• '+r.t.title+(r.sub?' › '+r.sub.title:'')+' — '+dur(r.hrs)+(r.done?' ✓':'')));L.push('');}
+  if(T.unpl.length){L.push('Поза планом:');T.unpl.forEach(e=>L.push('• '+e.title+(e.kind?' ('+e.kind+')':'')+' — '+dur(e.hours)));L.push('');}
   const rest=T.rows.filter(r=>!r.done&&!r.hrs);if(rest.length){L.push('Не торкались:');rest.forEach(r=>L.push('• '+r.t.title+(r.sub?' › '+r.sub.title:'')));}
   return L.join('\n').trim();
 }
@@ -1311,7 +1326,7 @@ function vProc(){
   <div class="hint">«Сер. план / Сер. факт» — середнє за підзадачами з такою ж назвою в усіх задачах цього процесу. Це допомагає підібрати реалістичний норматив.</div>`;
 }
 function stepRow(x){x=x||{};const ow=x.owner||'';
-  return `<div class="prow"><input type="text" class="stitle" value="${esc(x.title||'')}" placeholder="Крок / підзадача" autocomplete="off"><select class="sowner" aria-label="Виконавець">${opts(LISTS.owner.includes(ow)||!ow?LISTS.owner:[ow].concat(LISTS.owner),ow,'як у задачі')}</select><input type="number" class="splan" step="0.5" min="0" inputmode="decimal" value="${esc(x.plan===''||x.plan==null?'':x.plan)}" placeholder="год"><button type="button" class="btn ghost sm" data-stepdel="1" aria-label="Видалити крок">✕</button></div>`;}
+  return `<div class="prow"><input type="text" class="stitle" value="${esc(x.title||'')}" placeholder="Крок / підзадача" autocomplete="off"><select class="sowner" aria-label="Виконавець">${opts(LISTS.owner.includes(ow)||!ow?LISTS.owner:[ow].concat(LISTS.owner),ow,'як у задачі')}</select><input type="text" class="splan" list="durs" inputmode="decimal" autocomplete="off" value="${dv(x.plan)}" placeholder="год"><button type="button" class="btn ghost sm" data-stepdel="1" aria-label="Видалити крок">✕</button></div>`;}
 let procEditing=-1;
 function openProc(i){
   const p=i>=0?PROCS[i]:{name:'',dir:'',steps:[{title:''},{title:''},{title:''}]};procEditing=i;
@@ -1330,9 +1345,10 @@ function openProc(i){
     $('#dlg').close();await putProcs();toast('Процес збережено');render();});
   $('#dlg').showModal();setTimeout(()=>{const el=i>=0?document.querySelector('#stepRows .stitle'):$('#pName');if(el)el.focus();},30);
 }
-function taskFromProc(p){return {dir:p.dir||'',process:p.name,subs:p.steps.map(x=>({id:'',title:x.title,owner:x.owner||'',plan:x.plan===undefined?'':x.plan,fact:'',done:false}))};}
+function taskFromProc(p){return {dir:p.dir||'',process:p.name,subs:p.steps.map(x=>({id:'',title:x.title,owner:x.owner||'',plan:x.plan===undefined?'':x.plan,fact:'',done:false,due:'',doneAt:''}))};}
 async function subUpdate(id,idx,patch){
-  const t=tasks.get(id);if(!t)return;const o=Object.assign({},t);o.subs=subsOf(t).map((x,k)=>k===idx?Object.assign({},x,patch):x);
+  const t=tasks.get(id);if(!t)return;if('done' in patch&&!('doneAt' in patch))patch=Object.assign({},patch,{doneAt:patch.done?today():''});
+  const o=Object.assign({},t);o.subs=subsOf(t).map((x,k)=>k===idx?Object.assign({},x,patch):x);
   const st=subStat(o);let msg='';
   if('done' in patch){
     if(st.n&&st.done===st.n&&!isClosed(o)){o.status='Виконано';o.doneAt=o.doneAt||today();msg='Усі підзадачі готові — задачу закрито';}
@@ -1416,8 +1432,8 @@ function buildSheets(sc,withSum){
     sheets.push({name:'По виконавцях',rows:summaryRows(sc.list,'owner','Виконавець'),widths:[160,70,80,80,95,80,80]});
     if(sc.rep){const r=sc.rep;sheets.push({name:'Підсумок',rows:[['Показник','Значення'],['Звіт',r.label],['Період',fmt(r.F)+' – '+fmt(r.L)],['Заплановано на період',r.planned.length],['Виконано за період',r.done.length],['Виконано вчасно',r.onTime.length],['Прострочено зараз',r.over.length],['План, год',r.p],['Факт, год',r.f],['Норма, год',r.norm]],widths:[200,200]});}
   }
-  const subRows=[];list.forEach(t=>subsOf(t).forEach(x=>subRows.push([t.n===''||t.n==null?'':num(t.n),t.title||'',x.title||'',x.owner||t.owner||'',x.plan===''||x.plan==null?'':num(x.plan),x.fact===''||x.fact==null?'':num(x.fact),x.done?'так':''])));
-  if(subRows.length)sheets.push({name:'Підзадачі',rows:[['№ задачі','Задача','Підзадача','Виконавець','План, год','Факт, год','Готово']].concat(subRows),widths:[60,320,320,140,80,80,70],filter:true});
+  const subRows=[];list.forEach(t=>subsOf(t).forEach(x=>subRows.push([t.n===''||t.n==null?'':num(t.n),t.title||'',x.title||'',x.owner||t.owner||'',x.plan===''||x.plan==null?'':num(x.plan),x.fact===''||x.fact==null?'':num(x.fact),x.done?'так':'',subDue(t,x),x.doneAt||''])));
+  if(subRows.length)sheets.push({name:'Підзадачі',rows:[['№ задачі','Задача','Підзадача','Виконавець','План, год','Факт, год','Готово','Термін (план)','Дата факту']].concat(subRows),widths:[60,320,320,140,80,80,70],filter:true});
   sheets.push({name:'Інфо',rows:[['Вивантажено з планера HONEY',''],['Дата',new Date().toLocaleString('uk-UA')],['Вибірка',sc.label],['Задач',sc.list.length],['',''],['Це знімок на момент вивантаження. Робоча база — основна таблиця планера.','']],widths:[260,300]});
   return sheets;
 }
@@ -1567,7 +1583,11 @@ document.addEventListener('click',async e=>{
   if(d.act==='copy'){const ta=$('#sumt');ta.select();let ok=false;try{await navigator.clipboard.writeText(ta.value);ok=true;}catch(x){try{ok=document.execCommand('copy');}catch(y){}}toast(ok?'Скопійовано':'Виділено — скопіюйте вручну');return;}
 });
 document.addEventListener('input',e=>{const t=e.target;
-  if(t.closest&&t.closest('#subrows'))syncSubs();
+  if(t.closest&&t.closest('#subrows')){
+    if(t.classList.contains('sdue'))t.classList.remove('inh');
+    if(t.classList.contains('sdone')){const row=t.closest('.srow'),d=row.querySelector('.sdat');d.value=t.checked?(d.value||today()):'';}
+    syncSubs();}
+  if(t.name==='due'&&t.closest&&t.closest('#tf')){FDUE=t.value||'';document.querySelectorAll('#subrows .sdue.inh').forEach(x=>{x.value=FDUE;});}
   if(t.id==='q'){S.q=t.value;render();}
   if(t.id==='kbQ'){S.kbQ=t.value;render();}
 });
@@ -1593,6 +1613,7 @@ document.addEventListener('change',async e=>{const t=e.target;
   else if(t.id==='imp'&&t.files[0]){const txt=await t.files[0].text();await importCSV(txt);}
   else if(t.id==='ldPick'){if(t.value){S.ldDay=t.value;render();}}
   else if(t.dataset.logval!==undefined){const [tid,sid]=t.dataset.logval.split('|');await logHours(S.ldDay,tid,sid,t.value===''?0:num(t.value));render();}
+  else if(t.dataset.subdue){const [sid,si]=t.dataset.subdue.split(':');const tt=tasks.get(sid);await subUpdate(sid,+si,{due:t.value===(tt&&tt.due)?'':t.value});toast('Термін підзадачі збережено');}
   else if(t.dataset.subfact){const [sid,si]=t.dataset.subfact.split(':');await subUpdate(sid,+si,{fact:t.value===''?'':num(t.value)});toast('Факт підзадачі збережено');}
   else if(t.dataset.inline){const id=t.dataset.inline,f=t.dataset.field;const prev=tasks.get(id);if(!prev)return;const o=Object.assign({},prev);
     let v=t.value;if(f==='plan'||f==='fact')v=v===''?'':num(v);
@@ -1648,5 +1669,6 @@ boot();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
+<datalist id="durs"></datalist>
 </body>
 </html>
