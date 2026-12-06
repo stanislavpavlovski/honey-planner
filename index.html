@@ -61,6 +61,7 @@ nav.side{position:sticky;top:0;align-self:start;height:100vh;padding:22px 12px;b
 .sync i{width:7px;height:7px;border-radius:50%;background:var(--muted)}
 .sync.ok i{background:var(--ok)}
 main{padding:26px 30px 110px;min-width:0}
+body.gview main{padding-bottom:16px}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-bottom:18px}
 h1{font-family:Unbounded,Manrope,sans-serif;font-weight:700;font-size:calc(24px * var(--fs));margin:0;letter-spacing:.2px}
 h2{font-size:16px;margin:26px 0 10px;font-weight:800}
@@ -199,7 +200,9 @@ tr.cur td{background:var(--honey-soft)}
 .dots{display:none;gap:3px;flex-wrap:wrap}
 /* gantt */
 .gantt th,.gantt td{padding:0;height:32px;border-bottom:1px solid var(--line);border-right:1px solid var(--line)}
-.gantt th{padding:4px 0;text-align:center;font-size:11px}
+.gantt th{padding:4px 0;text-align:center;font-size:11px;background:var(--surface2)}
+.gantt{border-collapse:separate!important;border-spacing:0}.gantt thead{position:sticky;top:0;z-index:4}.gantt thead th.name{z-index:6}
+.tbl-wrap.gtw{overflow:auto;overscroll-behavior:contain}
 .gantt td.name,.gantt th.name{position:sticky;left:0;z-index:2;background:var(--surface);min-width:250px;max-width:250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px;text-align:left;font-size:13px;cursor:pointer}
 .gantt th.name{background:var(--surface2)}
 .gantt td.w{min-width:36px;position:relative}
@@ -383,7 +386,7 @@ async function loadEvents(from,to){
 }
 function ensureEvents(from,to){
   if(!CONN||!PROFILE||CALSTATE==='off')return;const k=from+'|'+to;if(EVK[k]&&Date.now()-EVK[k]<3e5)return;EVK[k]=Date.now();
-  loadEvents(from,to).then(()=>{if(['day','cal','today'].includes(S.view)&&!$('#dlg').open)render();})
+  loadEvents(from,to).then(()=>{if(['day','cal','gantt','today'].includes(S.view)&&!$('#dlg').open)render();})
    .catch(e=>{if(e.code==='unknown_action'){CALSTATE='off';CALINFO={state:'old_server'};}else{if(CALSTATE!=='ok')CALSTATE='err';CALINFO={state:'err',msg:e.message};}EVK[k]=Date.now()-3e5+30000;});
 }
 function calStatusText(){const c=CALINFO;
@@ -493,7 +496,7 @@ function toast(msg){const el=document.createElement('div');el.className='toast';
 
 /* ---------- state ---------- */
 const S={view:'today',day:today(),q:'',fDir:'',fOwner:'',fBy:'',fStatus:'',showDone:false,group:'dir',closed:new Set(),
-  planMode:'week',planAnchor:today(),calMode:'month',calAnchor:today(),calDay:today(),ganttDir:'',ganttDone:false,
+  planMode:'week',planAnchor:today(),calMode:'month',calAnchor:today(),ganttMode:'week',ganttAnchor:today(),calDay:today(),ganttDir:'',ganttDone:false,
   focusId:null,mine:false,kbMine:false,kbSort:'date',kbAll:false,kbOpen:new Set(),flagMenu:null,flagOnly:false,repGroup:'dir',repSort:'due',repLayout:'cols',kbDir:{date:1,start:1,num:-1,status:1,prio:1},tSort:'std',kbDone:false,kbEmpty:false,kbOwner:'',kbQ:'',repMode:'week',repAnchor:today(),repFrom:'',repTo:'',subOpen:new Set(),ldDay:today(),onlyMine:(()=>{try{return localStorage.getItem('honey-mine')!=='0';}catch(e){return true;}})(),gOpen:new Set()};
 const GKEY='honey-gantt-v1';let GCOL=new Set();try{GCOL=new Set(JSON.parse(localStorage.getItem(GKEY)||'[]'));}catch(e){}
 const saveG=()=>{try{localStorage.setItem(GKEY,JSON.stringify([...GCOL]));}catch(e){}};
@@ -504,7 +507,7 @@ function loadLocal(){try{const r=JSON.parse(localStorage.getItem(LKEY)||'null');
 function saveLocal(){try{localStorage.setItem(LKEY,JSON.stringify({tasks:all(),lists:LISTS}));}catch(e){toast('Браузер не дав зберегти дані');}}
 const newId=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 /* ---------- Google Sheets API (Apps Script) ---------- */
-const APP_VERSION='2026-12-04 · v1.20';
+const APP_VERSION='2026-12-04 · v1.21';
 const CKEY='honey-conn-v1',QKEY='honey-queue-v1',CACHE='honey-cache-v1';
 let CONN=null,PROFILE=null,queue=[],sync={state:'idle',at:null,err:''},flushing=false;
 const PKEY='honey-profile-v1';
@@ -611,11 +614,12 @@ const ICON={
  kanban:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>',
  inbox:'<path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
  plan:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>',
+ gantt:'<path d="M3 5h9M7 12h12M5 19h8" stroke-width="3"/>',
  cal:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h2v2H7zM11 13h2v2h-2zM15 13h2v2h-2zM7 17h2v1H7z"/>',
  rep:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  set:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
 };
-const VIEWS_ALL=[['today','Сьогодні'],['day','Підсумок дня'],['tasks','Задачі'],['kanban','Канбан'],['inbox','Без дати'],['plan','План'],['cal','Календар'],['rep','Звіти'],['proc','Процеси'],['set','Довідники']];
+const VIEWS_ALL=[['today','Сьогодні'],['day','Підсумок дня'],['tasks','Задачі'],['kanban','Канбан'],['inbox','Без дати'],['plan','План'],['cal','Календар'],['gantt','Гант'],['rep','Звіти'],['proc','Процеси'],['set','Довідники']];
 function renderNav(){
   const VIEWS=!CONN?[['connect','Підключення']]:!PROFILE?[['profile','Профіль']]:VIEWS_ALL;
   const openN=sc().filter(t=>!isClosed(t)).length;
@@ -909,10 +913,15 @@ function breakdown(list,key,extra){
 
 /* ---------- view: calendar & gantt ---------- */
 const calAll=()=>sc();
+function vGantt(){
+  const a=parse(S.ganttAnchor),wk=S.ganttMode==='week';
+  const top=`<div class="head"><h1>Гант</h1><div class="seg"><button class="${wk?'on':''}" data-mode="gantt:week">Тиждень</button><button class="${!wk?'on':''}" data-mode="gantt:gantt">20 тижнів</button></div><div class="grow"></div>${periodNav(wk?`Тиждень ${isoWeek(monday(a))} · ${fmtS(monday(a))}–${fmtS(addDays(monday(a),6))}`:`20 тижнів від ${fmt(iso(addDays(monday(a),-14)))}`,'gantt')}</div>`;
+  return top+gantt(a);
+}
 function vCal(){
+  S.calMode='month';
   const a=parse(S.calAnchor);
-  const top=`<div class="head"><h1>Календар</h1><div class="seg"><button class="${S.calMode==='month'?'on':''}" data-mode="cal:month">Місяць</button><button class="${S.calMode==='week'?'on':''}" data-mode="cal:week">Тиждень</button><button class="${S.calMode==='gantt'?'on':''}" data-mode="cal:gantt">Гант</button></div><div class="grow"></div>${periodNav(S.calMode==='month'?`${MONTHS[a.getMonth()]} ${a.getFullYear()}`:S.calMode==='week'?`Тиждень ${isoWeek(monday(a))} · ${fmtS(monday(a))}–${fmtS(addDays(monday(a),6))}`:`20 тижнів від ${fmt(iso(addDays(monday(a),-14)))}`,'cal')}</div>`;
-  if(S.calMode==='gantt'||S.calMode==='week')return top+gantt(a);
+  const top=`<div class="head"><h1>Календар</h1><div class="grow"></div>${periodNav(`${MONTHS[a.getMonth()]} ${a.getFullYear()}`,'cal')}</div>`;
   const first=new Date(a.getFullYear(),a.getMonth(),1),last=new Date(a.getFullYear(),a.getMonth()+1,0);
   ensureEvents(iso(monday(first)),iso(addDays(monday(first),41)));
   let cells=WD.map(w=>`<div class="wd">${w}</div>`).join('');const t0=today();
@@ -930,7 +939,7 @@ function vCal(){
   <div class="list">${sl.length?sl.map(t=>taskRow(t)).join(''):emptyBox('На цей день нічого немає')}</div>${evList(sel)}`;
 }
 function gantt(a){
-  const week=S.calMode==='week',cw=iso(monday(new Date())),t0=today();
+  const week=S.ganttMode==='week',cw=iso(monday(new Date())),t0=today();
   let cols;
   if(week){const mon=monday(a);cols=[...Array(7)].map((_,i)=>{const d=addDays(mon,i),k=iso(d);return {k,e:k,top:WD[i],sub:fmtS(d),cur:k===t0,wk:i>4};});}
   else{const st=addDays(monday(a),-14);cols=[...Array(20)].map((_,i)=>{const w=addDays(st,i*7);return {k:iso(w),e:iso(addDays(w,6)),top:String(isoWeek(w)),sub:fmtS(w),cur:iso(w)===cw,wk:false,m:w.getMonth()};});}
@@ -962,7 +971,7 @@ function gantt(a){
   if(week&&CALSTATE==='ok'){const mh=cols.map(c=>(EV.get(c.k)||[]).reduce((m,e)=>m+num(e.hours),0));
     if(mh.some(Boolean))head+=`<tr><th class="name">📅 Зустрічі, год</th><th colspan="3"></th>${mh.map((v,i)=>`<th class="${cols[i].cur?'cur':''} ${cols[i].wk?'wknd':''}">${v?hh(v):'·'}</th>`).join('')}</tr>`;}
   return `<div class="filters"><select id="ganttDir" aria-label="Напрям"><option value="">Усі напрями</option>${opts(LISTS.dirs,S.ganttDir)}</select><label class="tog"><input type="checkbox" id="ganttDone" ${S.ganttDone?'checked':''}> Показати закриті</label><button class="btn sm" data-gall="collapse">Згорнути блоки</button><button class="btn sm" data-gall="expand">Розгорнути блоки</button><span class="sub">${l.length} задач. Смуга — від дати взяття в роботу до строку. «+» розгортає підзадачі.</span></div>
-  <div class="tbl-wrap"><table class="gantt ${week?'gweek':''}"><thead>${head}</thead>
+  <div class="tbl-wrap gtw"><table class="gantt ${week?'gweek':''}"><thead>${head}</thead>
   <tbody>${body||`<tr><td class="name">Немає задач у цьому вікні</td><td class="gx"></td><td class="n"></td><td class="n"></td>${cols.map(()=>'<td class="w"></td>').join('')}</tr>`}</tbody></table></div>`;
 }
 
@@ -1139,7 +1148,7 @@ const who=n=>`<span class="who ${n?'':'none'}">${ava(n)}${esc(n||'без вик�
 /* «Лише мої» — єдиний перемикач на всіх екранах: я виконавець (або мої підзадачі), або виконавця немає і створив я */
 const mineOk=t=>!PROFILE||ownsT(t,PROFILE)||(!t.owner&&(t.ownerUser||'')===PROFILE);
 const sc=()=>S.onlyMine&&PROFILE?all().filter(mineOk):all();
-const SCOPE_VIEWS=['today','tasks','kanban','inbox','plan','cal','rep'];
+const SCOPE_VIEWS=['today','tasks','kanban','inbox','plan','cal','gantt','rep'];
 function scopeBar(){if(!PROFILE||!SCOPE_VIEWS.includes(S.view))return '';const hid=all().length-all().filter(mineOk).length;
   return `<div class="scopebar"><label class="tog"><input type="checkbox" id="onlyMine" ${S.onlyMine?'checked':''}> 🎯 Лише мої задачі</label><span class="sub">${S.onlyMine?(hid?`приховано чужих: ${hid}`:''):'показано задачі всієї команди'}</span></div>`;}
 const mineT=t=>!!PROFILE&&((t.owner||'')===PROFILE||(t.ownerUser||'')===PROFILE||subsOf(t).some(x=>x.owner===PROFILE));
@@ -1163,20 +1172,25 @@ async function setProfile(name,addToList){
 }
 
 /* ---------- render ---------- */
+function fitGantt(){const el=document.querySelector('.gtw');if(!el)return;const top=el.getBoundingClientRect().top+(window.scrollY||0);
+  const mob=getComputedStyle(document.querySelector('nav.side')).position==='fixed';
+  el.style.maxHeight=Math.max(260,window.innerHeight-top-(mob?84:18))+'px';}
+window.addEventListener('resize',()=>fitGantt());
 function render(){
   fixData();
   const ae=document.activeElement;const fid=ae&&ae.id;const sel=ae&&ae.selectionStart!=null&&ae.type!=='date'?[ae.selectionStart,ae.selectionEnd]:null;
-  const keep={y:window.scrollY||0,cols:{},wraps:[]};
+  const keep={y:window.scrollY||0,cols:{},wraps:[],gt:0};{const g=document.querySelector('.gtw');if(g)keep.gt=g.scrollTop;}
   document.querySelectorAll('[data-dropdir]').forEach(c=>{const b=c.querySelector('.colb');if(b)keep.cols[c.dataset.dropdir]=b.scrollTop;});
   document.querySelectorAll('.tbl-wrap').forEach((el,i)=>keep.wraps[i]=el.scrollLeft);
   let anchor=null;
   if(S.focusId){const el=document.querySelector(`[data-edit="${S.focusId}"]`);
     if(el&&el.getBoundingClientRect)anchor={id:S.focusId,top:el.getBoundingClientRect().top};}
   renderNav();
-  const V={connect:vConnect,profile:vProfile,today:vToday,day:vDay,tasks:vTasks,kanban:vKanban,inbox:vInbox,plan:vPlan,cal:vCal,rep:vRep,proc:vProc,set:vSet}[S.view];
+  const V={connect:vConnect,profile:vProfile,today:vToday,day:vDay,tasks:vTasks,kanban:vKanban,inbox:vInbox,plan:vPlan,cal:vCal,gantt:vGantt,rep:vRep,proc:vProc,set:vSet}[S.view];
   const bd=document.getElementById('board');const bx=bd?bd.scrollLeft:0;
   $('#main').innerHTML=scopeBar()+V();
   const restore=()=>{
+    document.body.classList.toggle('gview',S.view==='gantt');fitGantt();{const g=document.querySelector('.gtw');if(g&&keep.gt)g.scrollTop=keep.gt;}
     const b0=document.getElementById('board');if(b0&&bx)b0.scrollLeft=bx;
     document.querySelectorAll('[data-dropdir]').forEach(c=>{const b=c.querySelector('.colb'),v=keep.cols[c.dataset.dropdir];if(b&&v)b.scrollTop=v;});
     document.querySelectorAll('.tbl-wrap').forEach((el,i)=>{if(keep.wraps[i])el.scrollLeft=keep.wraps[i];});
@@ -1615,13 +1629,13 @@ document.addEventListener('click',async e=>{
   if(d.edit){openTask(d.edit);return;}
   if(d.grp){S.closed.has(d.grp)?S.closed.delete(d.grp):S.closed.add(d.grp);render();return;}
   if(d.group){S.group=d.group;render();return;}
-  if(d.mode){const [k,v]=d.mode.split(':');if(k==='plan')S.planMode=v;if(k==='rep')S.repMode=v;if(k==='cal')S.calMode=v;render();return;}
+  if(d.mode){const [k,v]=d.mode.split(':');if(k==='plan')S.planMode=v;if(k==='rep')S.repMode=v;if(k==='gantt')S.ganttMode=v;render();return;}
   if(d.shift){const [k,v]=d.shift.split(':');const n=+v;
-    const unit=k==='plan'?S.planMode:k==='rep'?S.repMode:S.calMode;const key=k==='plan'?'planAnchor':k==='rep'?'repAnchor':'calAnchor';
+    const unit=k==='plan'?S.planMode:k==='rep'?S.repMode:k==='gantt'?(S.ganttMode==='week'?'week':'gantt'):'month';const key=k==='plan'?'planAnchor':k==='rep'?'repAnchor':k==='gantt'?'ganttAnchor':'calAnchor';
     if(n===0)S[key]=today();else{const a=parse(S[key]);
       if(unit==='week')S[key]=iso(addDays(a,7*n));else if(unit==='gantt')S[key]=iso(addDays(a,28*n));
       else if(unit==='quarter')S[key]=iso(new Date(a.getFullYear(),a.getMonth()+3*n,1));else S[key]=iso(new Date(a.getFullYear(),a.getMonth()+n,1));}
-    if(k==='cal'&&S.calMode==='month'){const a=parse(S.calAnchor);S.calDay=n===0?today():iso(new Date(a.getFullYear(),a.getMonth(),1));}
+    if(k==='cal'){const a=parse(S.calAnchor);S.calDay=n===0?today():iso(new Date(a.getFullYear(),a.getMonth(),1));}
     render();return;}
   if(d.dayshift){S.day=iso(addDays(parse(S.day),+d.dayshift));render();return;}
   if(d.daytoday){S.day=today();render();return;}
